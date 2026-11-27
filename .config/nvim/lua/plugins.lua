@@ -214,6 +214,9 @@ return {
 
 			-- Allows extra capabilities provided by blink.cmp
 			"saghen/blink.cmp",
+
+			-- Opens jdt:// URIs (library/JDK classes) returned by jdtls on go-to-definition
+			"mfussenegger/nvim-jdtls",
 		},
 		config = function()
 			vim.api.nvim_create_autocmd("LspAttach", {
@@ -432,7 +435,13 @@ return {
 						},
 					},
 					gopls = {},
-					jdtls = {},
+					jdtls = {
+						-- Let jdtls return jdt:// URIs for classes in jars/JDK;
+						-- nvim-jdtls registers the BufReadCmd that opens them.
+						init_options = {
+							extendedClientCapabilities = require("jdtls").extendedClientCapabilities,
+						},
+					},
 					astro = {
 						init_options = {
 							typescript = {
@@ -511,6 +520,7 @@ return {
 			local ensure_installed = vim.tbl_keys(servers.mason or {})
 			vim.list_extend(ensure_installed, {
 				"stylua", -- Used to format Lua code
+				"palantir-java-format", -- Used to format Java code
 			})
 			require("mason-tool-installer").setup({ ensure_installed = ensure_installed })
 
@@ -553,7 +563,7 @@ return {
 			format_on_save = function(bufnr)
 				-- Disable "format_on_save lsp_fallback" for languages that don't
 				-- have a well standardized coding style.
-				local disable_filetypes = { c = true, cpp = true }
+				local disable_filetypes = { c = true, cpp = true, java = true }
 				if disable_filetypes[vim.bo[bufnr].filetype] then
 					return
 				else
@@ -573,6 +583,8 @@ return {
 				typescriptreact = { "prettierd", "prettier", stop_after_first = true },
 				json = { "prettierd", "prettier", stop_after_first = true },
 				astro = { "prettierd", "prettier", stop_after_first = true },
+
+				java = { "palantir-java-format" },
 
 				sh = { "shfmt" },
 			},
@@ -767,6 +779,7 @@ return {
 				"vimdoc",
 				"javascript",
 				"typescript",
+				"java",
 			}
 
 			require("nvim-treesitter").install(parsers)
