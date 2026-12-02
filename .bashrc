@@ -176,3 +176,7 @@ esac
 
 # golang
 export PATH=$PATH:/usr/local/go/bin
+
+# cargo/rust
+export CARGO_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cargo"
+export CARGO_INSTALL_ROOT="$HOME/.local"
