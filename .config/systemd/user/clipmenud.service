@@ -1,0 +1,20 @@
+[Unit]
+Description=Clipmenu daemon (clipboard history)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/clipmenud
+Restart=always
+RestartSec=500ms
+
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+RestrictRealtime=yes
+# Nothing to clean up, so don't wait long on a hung X server.
+TimeoutStopSec=2
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,25 @@
+#!/bin/sh
+# clipmenu, but without touching PRIMARY (the middle-click selection).
+# clipmenu always hands the chosen clip to clipserve for both PRIMARY and
+# CLIPBOARD, with no option to change that, so save PRIMARY and put it back.
+# Text only: non-text PRIMARY contents can't be restored.
+
+PATH="$HOME/.local/bin:$PATH"   # clipmenu is built from source into ~/.local
+
+get_primary() { xsel -po 2>/dev/null; printf x; }   # the x keeps trailing newlines
+
+saved=$(get_primary)
+clipmenu "$@" || exit   # cancelled: nothing changed, leave PRIMARY with its owner
+
+# clipserve claims the selections in the background; wait (up to 1s) until it has.
+i=0
+while [ "$(get_primary)" = "$saved" ] && [ "$i" -lt 20 ]; do
+	sleep 0.05
+	i=$((i + 1))
+done
+
+if [ "$saved" = x ]; then
+	xsel -pc
+else
+	printf '%s' "${saved%x}" | xsel -pi
+fi

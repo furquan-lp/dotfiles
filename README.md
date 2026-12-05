@@ -298,6 +298,27 @@ bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their
 
 The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.
 
+## Clipboard History (clipmenu)
+
+[clipmenu](https://github.com/cdown/clipmenu) (replacing diodon) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
+
+* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi`.
+* **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, and there's no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
+* **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
+
+clipmenu isn't packaged for Debian. On a new machine, build and install it from source into `~/.local` (the build needs `libx11-dev` and `libxfixes-dev`; it needs `rofi` and `xsel` at run time), stow, then:
+
+```sh
+systemctl --user enable --now clipmenud.service
+p=/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/
+dconf write ${p}name "'Clipboard history (clipmenu)'"
+dconf write ${p}command "'$HOME/.local/bin/clipmenu-clip'"
+dconf write ${p}binding "['<Primary><Alt>v']"
+dconf write /org/cinnamon/desktop/keybindings/custom-list "['custom0']"   # replaces the list: add any existing custom keys
+```
+
+Disable diodon's autostart (or uninstall it) so the two don't fight over the clipboard.
+
 ## My Tmux Cheatsheet
 
 **Prefix:** `C-a` (the default `C-b` is unbound; press `C-a C-a` to send a literal `C-a` through)

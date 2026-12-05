@@ -13,3 +13,6 @@
 
 \.cache
 \.nvim
+
+^/docs
+\.config\/vim
