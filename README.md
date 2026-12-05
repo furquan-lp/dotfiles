@@ -265,11 +265,14 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 
 Cinnamon has a global dark-mode flag, `org.x.apps.portal color-scheme` (Settings → Themes → Settings → Dark mode). Apps read it as the freedesktop portal's `org.freedesktop.appearance color-scheme`, so libadwaita apps and browsers follow it.
 
-* **`theme-switch [auto|light|dark]`** (`.local/bin/`) sets the flag, writes `dark`/`light` to `~/.local/state/theme-switch/mode` (which Neovim reads and watches instead of calling `gsettings`), and sets the things that don't read the flag: the GTK3 theme (`Orchis-Compact` / `Orchis-Dark-Compact`), the icon theme (`Flat-Remix-Black-Light-darkPanel` / `Flat-Remix-Black-Dark`) and `gtk-interface-color-scheme` in `~/.config/gtk-4.0/settings.ini`, for plain GTK4 apps (which on X11 only pick it up at launch). `auto` means dark from 18:00 to 06:00.
+* **`theme-switch [auto|light|dark]`** (`.local/bin/`) sets the flag, writes `dark`/`light` to `~/.local/state/theme-switch/mode` (which Neovim reads and watches instead of calling `gsettings`), and sets the things that don't read the flag: the GTK3 theme (`Orchis-Compact` / `Orchis-Dark-Compact`), the Cinnamon desktop theme (the same names; the light one needs `orchis-cinnamon-fix`), the icon theme (`Flat-Remix-Black-Light-darkPanel` / `Flat-Remix-Black-Dark`; `-darkPanel` only changes the tray icons, for the panel, which Orchis keeps dark in its light theme too) and `gtk-interface-color-scheme` in `~/.config/gtk-4.0/settings.ini`, for plain GTK4 apps (which on X11 only pick it up at launch). `auto` means dark from 18:00 to 06:00.
 * **`theme-switch.timer`** runs it at 06:00 and 18:00 (missed runs catch up after suspend or boot), and **`theme-switch.service`** runs it at login. A manual `theme-switch dark` holds until the next 06:00 / 18:00. Change modes with `theme-switch` rather than the Dark mode setting in Cinnamon, which only sets the flag (Neovim, the GTK3 and icon themes won't follow).
 * **`orchis-adw-combine`** builds `~/.config/gtk-4.0/gtk.css` from the light and dark Orchis libadwaita styles, with the dark half under `@media (prefers-color-scheme: dark)`, so libadwaita apps restyle live. Rerun it after updating Orchis, and don't use Orchis' `install.sh -l` (it replaces the file with fixed-variant symlinks).
+* **`orchis-cinnamon-fix`** patches the light Orchis Cinnamon (desktop) themes for Cinnamon 6.6, whose menu, calendar and power applets use style classes Orchis doesn't style ([Orchis#583](https://github.com/vinceliuice/Orchis-theme/issues/583)). Cinnamon's default stylesheet is only a fallback for elements that no theme rule matches, and it's dark-only, so in the light themes the menu sidebar and highlights came out dark and the calendar and battery text white-on-white. The script appends, between marker comments, the default rules for those classes without their colours (copied from `/usr/share/cinnamon/theme/cinnamon.css` at run time) plus colours from Orchis' light palette. Rerun it after updating Orchis or Cinnamon.
 
-Setup on a new machine: `mkdir -p ~/.config/systemd/user` **before** stowing (otherwise stow links the whole directory and `systemctl enable` writes into the repo), then `orchis-adw-combine` and `systemctl --user enable --now theme-switch.timer theme-switch.service`.
+* **`.config/gtk-3.0/gtk.css`** holds user GTK3 overrides: for now, a stronger shadow under the white desktop icon labels (`nemo-desktop`: Nemo's own default, which Orchis replaces with a faint one that washes out on BitDay's daytime sky).
+
+Setup on a new machine: `mkdir -p ~/.config/systemd/user ~/.config/gtk-3.0` **before** stowing (otherwise stow links the whole directories: `systemctl enable` and GTK, e.g. its `bookmarks`, would write into the repo), then `orchis-adw-combine`, `orchis-cinnamon-fix` and `systemctl --user enable --now theme-switch.timer theme-switch.service`.
 
 `theme-switch` also handles the terminal side:
 
@@ -277,6 +280,23 @@ Setup on a new machine: `mkdir -p ~/.config/systemd/user` **before** stowing (ot
   * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Remove that once Debian's Muffin includes the fix.
 * **tmux**: `tmux.conf` picks its status theme from the mode file at startup (by hour without it), and `theme-switch` re-sources the matching theme file into the default server.
 * **XTerm** still switches by the clock through `uxterm-setcolor` from `.bashrc`, which now only runs under XTerm (`$XTERM_VERSION`).
+
+### Wallpaper (BitDay)
+
+The wallpaper follows the time of day on its own: `.local/share/backgrounds/bitday-timed.xml` is a GNOME timed-slideshow XML, which Cinnamon's `csd-background` plays natively (no timer needed). It cycles BitDay's 12 images with the timings from [gnome-backgrounds-bitday](https://github.com/ghisvail/gnome-backgrounds-bitday): Early Morning at 06:00 and Mid-Evening at 18:00 (with the light/dark switches), Late Night from 02:00. The original starts Early Morning at 05:00. Each image fades into the next over the 10 minutes before its time.
+
+**`bitday-timed-xml`** (`.local/bin/`) generates the XML from the schedule at its top: change the timings there and rerun it, rather than editing the XML (it then makes `csd-background` reload it). It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide it schedules the next redraw a whole slide's duration later rather than at the slide's end, so with one slide per image the wallpaper changed up to hours late, and short fades were almost never drawn. So each image is split into 5-minute slides (a change is at most 5 minutes late), and the fades last 10 minutes so a redraw always lands inside one. The lock screen works out the current image itself, so it was never affected.
+
+The images aren't in the repo. On a new machine, download `BitDay-1920x1080.zip` from [bitday.me](https://bitday.me/download/#wallpapers) (use the screen's native resolution: scaling the pixel art blurs it), then:
+
+```sh
+mkdir -p ~/Pictures/walls/bitday ~/.local/share/backgrounds   # the latter before stowing
+unzip -j BitDay-1920x1080.zip '1920x1080/*' -d ~/Pictures/walls/bitday
+gsettings set org.cinnamon.desktop.background picture-uri "file://$HOME/.local/share/backgrounds/bitday-timed.xml"
+bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their directory
+```
+
+The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.
 
 ## My Tmux Cheatsheet
 

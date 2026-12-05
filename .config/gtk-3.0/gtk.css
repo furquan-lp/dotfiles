@@ -1,0 +1,14 @@
+/* User overrides for GTK3 apps, on top of the GTK theme (Orchis-Compact /
+ * Orchis-Dark-Compact, switched by theme-switch). */
+
+/* Desktop icon labels (nemo-desktop). Orchis replaces Nemo's own label shadow
+ * with a faint blurred one, which washes out on BitDay's bright daytime sky.
+ * Bring back Nemo's crisp offset shadow, with a soft blur behind it. Hover and
+ * selection draw a background box, so they keep no shadow (as in Nemo). */
+.nemo-desktop.nemo-canvas-item {
+  text-shadow: 1px 1px alpha(black, 0.8), 0 0 3px alpha(black, 0.6);
+}
+.nemo-desktop.nemo-canvas-item:hover,
+.nemo-desktop.nemo-canvas-item:selected {
+  text-shadow: none;
+}

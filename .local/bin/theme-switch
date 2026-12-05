@@ -6,7 +6,8 @@
 # Sets the global dark-mode flag (org.x.apps.portal color-scheme, served to
 # apps as the freedesktop portal's org.freedesktop.appearance color-scheme),
 # which libadwaita apps and browsers follow live. Also switches the things
-# that don't read the flag: the GTK3 and icon themes; for plain GTK4 apps on X11
+# that don't read the flag: the GTK3, icon and Cinnamon desktop themes (the
+# light one patched by orchis-cinnamon-fix); for plain GTK4 apps on X11
 # (applied at their next launch), gtk-interface-color-scheme; Alacritty's
 # colours; tmux's status theme; and a mode file that Neovim watches.
 #
@@ -19,6 +20,9 @@ DARK_GTK_THEME="Orchis-Dark-Compact"
 # -darkPanel: light icons, but panel/tray icons for the (always dark) panel
 LIGHT_ICON_THEME="Flat-Remix-Black-Light-darkPanel"
 DARK_ICON_THEME="Flat-Remix-Black-Dark"
+# Cinnamon (panel, menus, popups). Orchis' light one keeps the panel dark.
+LIGHT_DESKTOP_THEME="Orchis-Compact"
+DARK_DESKTOP_THEME="Orchis-Dark-Compact"
 GTK4_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/settings.ini"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch"
 ALACRITTY_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/themes"
@@ -31,8 +35,8 @@ if [[ "$mode" == auto ]]; then
 fi
 
 case "$mode" in
-  dark) scheme=prefer-dark gtk_theme="$DARK_GTK_THEME" icon_theme="$DARK_ICON_THEME" alacritty_theme=kanagawa ;;
-  light) scheme=prefer-light gtk_theme="$LIGHT_GTK_THEME" icon_theme="$LIGHT_ICON_THEME" alacritty_theme=gruvbox-light ;;
+  dark) scheme=prefer-dark gtk_theme="$DARK_GTK_THEME" icon_theme="$DARK_ICON_THEME" desktop_theme="$DARK_DESKTOP_THEME" alacritty_theme=kanagawa ;;
+  light) scheme=prefer-light gtk_theme="$LIGHT_GTK_THEME" icon_theme="$LIGHT_ICON_THEME" desktop_theme="$LIGHT_DESKTOP_THEME" alacritty_theme=gruvbox-light ;;
   *) echo "Usage: theme-switch [auto|light|dark]" >&2; exit 2 ;;
 esac
 
@@ -68,7 +72,8 @@ fi
 set_ini "$GTK4_SETTINGS" gtk-interface-color-scheme "$mode"
 gsettings set org.cinnamon.desktop.interface gtk-theme "$gtk_theme"
 gsettings set org.cinnamon.desktop.interface icon-theme "$icon_theme"
+gsettings set org.cinnamon.theme name "$desktop_theme"
 # Last, so anything reacting to the flag sees the rest already switched.
 gsettings set org.x.apps.portal color-scheme "$scheme"
 
-echo "theme-switch: $mode ($gtk_theme, $icon_theme, $scheme)"
+echo "theme-switch: $mode ($gtk_theme, $icon_theme, $desktop_theme, $scheme)"

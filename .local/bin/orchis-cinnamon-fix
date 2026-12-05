@@ -1,0 +1,153 @@
+#!/bin/bash
+# Patch the light Orchis Cinnamon themes for Cinnamon 6.6.
+#
+#   orchis-cinnamon-fix [THEME...]    (default: the light Orchis variants in ~/.themes)
+#
+# Cinnamon 6.6's menu (and its calendar and power applets) use style classes
+# that Orchis doesn't style (.appmenu-*, .calendar-day-*, .device-box). Those
+# fall back to Cinnamon's default theme, which is dark-only: in the light
+# variants the menu sidebar and highlights come out dark and the calendar and
+# battery text white-on-white (vinceliuice/Orchis-theme#583).
+#
+# Cinnamon uses its default stylesheet only as St's *fallback*: an element
+# gets default rules only if no theme rule matches it at all. So the fix can't
+# just recolour those classes, or they'd lose the default layout (padding,
+# sizes, radii) too. It copies the default rules for them minus their colours,
+# then adds colours from Orchis' light palette. The block goes between marker
+# comments and is replaced on a rerun. Rerun after (re)installing Orchis or
+# after a Cinnamon update.
+set -euo pipefail
+
+THEMES_DIR="${HOME}/.themes"
+DEFAULT_CSS=/usr/share/cinnamon/theme/cinnamon.css
+
+# Default-theme rules for the classes taken over below, minus colours: only
+# the matching selectors of a selector list, colour declarations dropped,
+# border colours made transparent (the colour rules set them where wanted).
+LAYOUT=$(python3 -I - "$DEFAULT_CSS" <<'PY'
+import re, sys
+css = re.sub(r'/\*.*?\*/', '', open(sys.argv[1]).read(), flags=re.S)
+# Whole class/id names only (\b would let .calendar-today match .calendar-today-*)
+take = re.compile(r'[.#](appmenu-[\w-]+|calendar-(day-base|day-heading|work-day|nonwork-day|today'
+                  r'|other-month-day|not-today)|device-box|popup-device-menu-item|user-widget)(?![\w-])')
+colour_props = {'color', 'background-color', 'border-color', 'box-shadow', 'caret-color',
+                'selection-background-color', 'selected-color', 'background-gradient-start',
+                'background-gradient-end'}
+for m in re.finditer(r'([^{}@]+)\{([^{}]*)\}', css):
+    sels = [s.strip() for s in m.group(1).split(',') if take.search(s)]
+    if not sels:
+        continue
+    decls = []
+    for d in m.group(2).split(';'):
+        if ':' not in d:
+            continue
+        prop, val = (x.strip() for x in d.split(':', 1))
+        if prop in colour_props:
+            continue
+        if prop.startswith('border') and re.search(r'#[0-9a-fA-F]{3,8}|rgba?\(', val):
+            val = re.sub(r'#[0-9a-fA-F]{3,8}|rgba?\([^)]*\)', 'transparent', val)
+        decls.append(f'  {prop}: {val};')
+    if decls:
+        print(',\n'.join(sels) + ' {\n' + '\n'.join(decls) + '\n}')
+PY
+)
+[[ -n "$LAYOUT" ]] || { echo "orchis-cinnamon-fix: found no rules to copy in $DEFAULT_CSS" >&2; exit 1; }
+
+if (($#)); then
+  themes=("$@")
+else
+  themes=(Orchis Orchis-Compact Orchis-Light Orchis-Light-Compact)
+fi
+
+# Orchis light palette: text 0.87 / secondary 0.6 / disabled 0.38 black,
+# hover 0.1 / selected 0.12 black, accent #1A73E8, destructive #E53935.
+read -r -d '' FIX <<'CSS' || true
+/* Colours, from the Orchis light palette */
+/* Menu (menu@cinnamon.org, Cinnamon 6.6) */
+.appmenu-sidebar {
+  background-color: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.08);
+}
+.appmenu-sidebar-user-box, .user-widget.vertical .user-widget-label,
+.appmenu-sidebar-button, .appmenu-category-button, .appmenu-application-button {
+  color: rgba(0, 0, 0, 0.87);
+}
+.appmenu-sidebar-button:hover, .appmenu-category-button:hover {
+  background-color: rgba(0, 0, 0, 0.1);
+  border-color: transparent;
+}
+.appmenu-application-button-selected, .appmenu-category-button-selected {
+  color: rgba(0, 0, 0, 0.87);
+  background-color: rgba(0, 0, 0, 0.12);
+}
+.appmenu-application-button-description { color: rgba(0, 0, 0, 0.6); }
+.appmenu-category-button-greyed { color: rgba(0, 0, 0, 0.38); }
+.appmenu-system-button, .appmenu-sidebar .appmenu-system-button {
+  color: rgba(0, 0, 0, 0.87);
+  border-color: transparent;
+  background-color: rgba(0, 0, 0, 0.06);
+}
+.appmenu-system-button-lock:hover, .appmenu-system-button-logout:hover,
+.appmenu-sidebar .appmenu-system-button-lock:hover,
+.appmenu-sidebar .appmenu-system-button-logout:hover {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+.appmenu-system-button-shutdown, .appmenu-sidebar .appmenu-system-button-shutdown {
+  color: white;
+  background-color: #E53935;
+}
+.appmenu-system-button-shutdown:hover, .appmenu-sidebar .appmenu-system-button-shutdown:hover {
+  background-color: #EF5350;
+}
+#appmenu-search-entry {
+  color: rgba(0, 0, 0, 0.87);
+  caret-color: rgba(0, 0, 0, 0.87);
+  selection-background-color: #1A73E8;
+  selected-color: white;
+  background-color: rgba(0, 0, 0, 0.04);
+  border: 2px solid transparent;
+}
+#appmenu-search-entry:hover, #appmenu-search-entry:focus {
+  color: rgba(0, 0, 0, 0.87);
+  background-color: rgba(0, 0, 0, 0.04);
+  border: 2px solid #1A73E8;
+}
+#appmenu-search-entry StLabel.hint-text { color: rgba(0, 0, 0, 0.6); }
+
+/* Calendar applet */
+.calendar-day-base { color: rgba(0, 0, 0, 0.6); }
+.calendar-day-base:hover { background-color: rgba(0, 0, 0, 0.1); }
+.calendar-day-heading { color: rgba(0, 0, 0, 0.6); }
+.calendar-work-day, .calendar-nonwork-day { color: rgba(0, 0, 0, 0.87); }
+.calendar-other-month-day { color: rgba(0, 0, 0, 0.38); }
+.calendar-today {
+  color: white;
+  background-color: #1A73E8;
+  box-shadow: none;
+}
+.calendar-today:hover { background-color: #488FED; }
+.calendar-not-today:selected { background-color: rgba(0, 0, 0, 0.12); }
+
+/* Power applet */
+.device-box .device-icon,
+.device-box .device-labels .primary-label { color: rgba(0, 0, 0, 0.87); }
+.device-box .device-labels .status-label { color: rgba(0, 0, 0, 0.6); }
+/* The active power profile: a bold, unclickable (so :insensitive) item */
+/* (scoped under .menu, the applet popup, to beat Orchis' .menu .popup-menu-item:insensitive) */
+.menu .popup-device-menu-item, .menu .popup-device-menu-item:insensitive,
+.menu .popup-device-menu-item .popup-inactive-menu-item {
+  color: rgba(0, 0, 0, 0.87);
+}
+CSS
+
+patched=0
+for theme in "${themes[@]}"; do
+  css="$THEMES_DIR/$theme/cinnamon/cinnamon.css"
+  [[ -f "$css" ]] || { [[ $# -eq 0 ]] && continue; echo "orchis-cinnamon-fix: no $css" >&2; exit 1; }
+  # Drop an earlier block, then append the current one
+  sed -i "\|^/\* BEGIN orchis-cinnamon-fix \*/\$|,\|^/\* END orchis-cinnamon-fix \*/\$|d" "$css"
+  printf '/* BEGIN orchis-cinnamon-fix */\n/* Layout, copied from %s */\n%s\n\n%s\n/* END orchis-cinnamon-fix */\n' "$DEFAULT_CSS" "$LAYOUT" "$FIX" >>"$css"
+  echo "orchis-cinnamon-fix: patched $theme"
+  patched=1
+done
+((patched)) || { echo "orchis-cinnamon-fix: no light Orchis themes in $THEMES_DIR" >&2; exit 1; }
