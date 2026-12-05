@@ -274,6 +274,7 @@ Setup on a new machine: `mkdir -p ~/.config/systemd/user` **before** stowing (ot
 `theme-switch` also handles the terminal side:
 
 * **Alacritty** (`.config/alacritty/`): `alacritty.toml` imports `~/.local/state/theme-switch/alacritty.toml`, a link that `theme-switch` points at `themes/kanagawa.toml` or `themes/gruvbox-light.toml`; Alacritty live-reloads every open window when it changes. The Gruvbox theme is the official alacritty-theme one; Kanagawa is kanagawa.nvim's `kanagawa_wave.toml` with the cursor in `#c8c093`.
+  * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Remove that once Debian's Muffin includes the fix.
 * **tmux**: `tmux.conf` picks its status theme from the mode file at startup (by hour without it), and `theme-switch` re-sources the matching theme file into the default server.
 * **XTerm** still switches by the clock through `uxterm-setcolor` from `.bashrc`, which now only runs under XTerm (`$XTERM_VERSION`).
 

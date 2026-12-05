@@ -154,6 +154,14 @@ uxterm_color_scheme() {
 # starts); Alacritty's colours come from theme-switch
 [ -n "$XTERM_VERSION" ] && uxterm_color_scheme
 case $- in *i*)
+    # Muffin 6.6.3 doesn't focus new Alacritty (winit) windows on X11
+    # (linuxmint/muffin#772, fixed upstream after 6.6.3): have the window's
+    # first shell activate it. Outside tmux only, so tmux panes (which may
+    # inherit another window's ALACRITTY_WINDOW_ID) never steal focus.
+    # TODO: remove once Debian ships a muffin newer than 6.6.3 with the fix
+    # (check: `dpkg-query -W muffin`, then launch Alacritty without this).
+    [ -n "$ALACRITTY_WINDOW_ID" ] && [ -z "$TMUX" ] && command -v xdotool >/dev/null &&
+        xdotool windowactivate "$ALACRITTY_WINDOW_ID" 2>/dev/null
     [ "$NOTMUX" != "true" ] && [ "$TERM_PROGRAM" != "vscode" ] && { [ "$TERM" == "xterm-256color" ] || [ "$TERM" == "alacritty" ]; } && [ -z "$TMUX" ] && exec tmux
     ;;
 esac

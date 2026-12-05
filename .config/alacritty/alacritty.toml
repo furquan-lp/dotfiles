@@ -13,7 +13,15 @@ normal = { family = "DroidSansM Nerd Font" }
 size = 11
 
 [cursor]
-style = { shape = "Block", blinking = "On" }
+# "Always", not "On": tmux shows the cursor with terminfo's cnorm, which
+# includes "stop blinking" (\e[?12l), so with "On" it never blinks in tmux
+style = { shape = "Block", blinking = "Always" }
 blink_interval = 500
 # Keep blinking like XTerm, rather than stopping after 5s idle
 blink_timeout = 0
+
+[keyboard]
+bindings = [
+  # XTerm's fullscreen toggle (Alacritty only binds this on Windows)
+  { key = "Enter", mods = "Alt", action = "ToggleFullscreen" },
+]
