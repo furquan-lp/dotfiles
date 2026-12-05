@@ -747,7 +747,10 @@ return {
 			indentscope.setup({
 				symbol = "░",
 				draw = {
-					animation = indentscope.gen_animation.linear({ duration = 10, unit = "step", easing = "in" }),
+					-- No delay/animation: undraw + redraw happen in the same tick,
+					-- avoiding flicker on terminals without synchronized output (XTerm)
+					delay = 0,
+					animation = indentscope.gen_animation.none(),
 				},
 			})
 
