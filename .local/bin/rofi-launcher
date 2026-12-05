@@ -5,5 +5,5 @@ case "$(gsettings get org.x.apps.portal color-scheme)" in
   *)              theme=gruvbox-light ;;
 esac
 
-exec rofi -theme "$theme" \
+exec rofi -theme "$theme" -theme-str '@import "compact"' -display-drun Apps \
   -kb-cancel 'Escape,Control+g,Control+bracketleft,Super_L' "$@"

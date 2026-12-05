@@ -9,7 +9,8 @@ PATH="$HOME/.local/bin:$PATH"   # clipmenu is built from source into ~/.local
 get_primary() { xsel -po 2>/dev/null; printf x; }   # the x keeps trailing newlines
 
 saved=$(get_primary)
-clipmenu "$@" || exit   # cancelled: nothing changed, leave PRIMARY with its owner
+# Supply the prompt ourselves so clipmenu's default -l 20 doesn't override the theme.
+CM_LAUNCHER_PASS_DMENU_ARGS=0 clipmenu -p Clipboard "$@" || exit
 
 # clipserve claims the selections in the background; wait (up to 1s) until it has.
 i=0

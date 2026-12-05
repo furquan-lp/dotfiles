@@ -309,7 +309,7 @@ Rofi replaces Cinnamon's menu. Its theme follows the light/dark switch: **`rofi-
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
 | Panel applet (Debian logo) | Applications |
 
-* **`.config/rofi/themes/kanagawa-wave.rasi`** imports `gruvbox-light` and only replaces its base colours with Alacritty's Kanagawa Wave palette. The bundled theme defines all its other colours from those, so the layout stays identical across modes.
+* **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
 * **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a panel button that runs `rofi-launcher -show drun`.
 * **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to drun. They use Cinnamon's own commands, so the usual confirmation dialogs still appear.
