@@ -298,24 +298,46 @@ bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their
 
 The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.
 
+## Rofi Launcher
+
+Rofi replaces Cinnamon's menu. Its theme follows the light/dark switch: **`rofi-launcher`** (`.local/bin/`) reads the dark-mode flag (`org.x.apps.portal color-scheme`) each time it opens. In dark mode it uses `kanagawa-wave`, in light mode rofi's bundled `gruvbox-light`. It also adds Super_L to rofi's cancel keys, so Super toggles the menu. Everything that opens rofi goes through it:
+
+| Key / Action | Opens |
+| --- | --- |
+| `Super` | Applications (`-show drun`) |
+| `Super+Space` | Open windows (`-show window`) |
+| `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
+| Panel applet (Debian logo) | Applications |
+
+* **`.config/rofi/themes/kanagawa-wave.rasi`** imports `gruvbox-light` and only replaces its base colours with Alacritty's Kanagawa Wave palette. The bundled theme defines all its other colours from those, so the layout stays identical across modes.
+* **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
+* **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a panel button that runs `rofi-launcher -show drun`.
+* **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to drun. They use Cinnamon's own commands, so the usual confirmation dialogs still appear.
+
+Setup on a new machine: `mkdir -p ~/.local/share/applications ~/.local/share/cinnamon/applets` **before** stowing. Otherwise stow links the whole directories, and Cinnamon would install applets and save their settings into the repo. `.stow-local-ignore` can't prevent this: ignoring a file only stops it from being linked, and stow still links the parent directory if it doesn't exist. Then add the applet to the panel through Applets settings, and the keybindings:
+
+```sh
+kb=/org/cinnamon/desktop/keybindings
+bind() {   # bind <id> <name> <command> <key>
+  dconf write $kb/custom-keybindings/$1/name "'$2'"
+  dconf write $kb/custom-keybindings/$1/command "'$3'"
+  dconf write $kb/custom-keybindings/$1/binding "['$4']"
+}
+bind custom0 'Clipboard history (clipmenu)' "$HOME/.local/bin/clipmenu-clip" '<Primary><Alt>v'
+bind custom1 'rofi drun' "$HOME/.local/bin/rofi-launcher -show drun" 'Super_L'
+bind custom2 'rofi window' "$HOME/.local/bin/rofi-launcher -show window" '<Super>space'
+dconf write $kb/custom-list "['custom0', 'custom1', 'custom2']"   # replaces the list: add any other custom keys
+```
+
 ## Clipboard History (clipmenu)
 
 [clipmenu](https://github.com/cdown/clipmenu) (replacing diodon) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
 
-* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi-clipmenu` (use the shared light and dark Rofi themes in dmenu mode).
+* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi-dmenu` (the themed Rofi menu, see [Rofi Launcher](#rofi-launcher)).
 * **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, and there's no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
 * **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
 
-clipmenu isn't packaged for Debian. On a new machine, build and install it from source into `~/.local` (the build needs `libx11-dev` and `libxfixes-dev`; it needs `rofi` and `xsel` at run time), stow, then:
-
-```sh
-systemctl --user enable --now clipmenud.service
-p=/org/cinnamon/desktop/keybindings/custom-keybindings/custom0/
-dconf write ${p}name "'Clipboard history (clipmenu)'"
-dconf write ${p}command "'$HOME/.local/bin/clipmenu-clip'"
-dconf write ${p}binding "['<Primary><Alt>v']"
-dconf write /org/cinnamon/desktop/keybindings/custom-list "['custom0']"   # replaces the list: add any existing custom keys
-```
+clipmenu isn't packaged for Debian. On a new machine, build and install it from source into `~/.local` (the build needs `libx11-dev` and `libxfixes-dev`; it needs `rofi` and `xsel` at run time), stow, then run `systemctl --user enable --now clipmenud.service`. The Ctrl+Alt+V keybinding is set up with the [Rofi ones](#rofi-launcher).
 
 Disable diodon's autostart (or uninstall it) so the two don't fight over the clipboard.
 
