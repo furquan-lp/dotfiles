@@ -33,8 +33,23 @@ local function display_width(lines)
 	return width
 end
 
+-- A listed, normal buffer backed by a real file path: excludes scratch,
+-- terminal and [No Name] buffers, and URI-named buffers that LSPs and
+-- plugins create (jdt://, fugitive://, ...), which can vanish underneath us
+local function is_file_buffer(bufnr)
+	if not vim.api.nvim_buf_is_valid(bufnr) then
+		return false
+	end
+	local bo = vim.bo[bufnr]
+	if not bo.buflisted or bo.buftype ~= "" then
+		return false
+	end
+	local name = vim.api.nvim_buf_get_name(bufnr)
+	return name ~= "" and not name:match("^%a[%w+.-]*://")
+end
+
 local function is_tracked_buffer(bufnr)
-	return vim.api.nvim_buf_is_valid(bufnr) and vim.bo[bufnr].buflisted
+	return is_file_buffer(bufnr)
 end
 
 -- Buffers shown in other windows of the current tabpage. Cycling skips
@@ -56,7 +71,7 @@ local function switchable_buffers()
 	local visible = visible_in_other_windows()
 	local infos = {}
 	for _, b in ipairs(vim.fn.getbufinfo({ buflisted = 1 })) do
-		if b.bufnr == cur or not visible[b.bufnr] then
+		if is_file_buffer(b.bufnr) and (b.bufnr == cur or not visible[b.bufnr]) then
 			table.insert(infos, b)
 		end
 	end
@@ -168,7 +183,7 @@ function M.cycle(direction)
 
 	local target
 	if not cur_idx then
-		-- Current buffer is unlisted (help, terminal, ...): jump to an
+		-- Current buffer isn't a file buffer (help, terminal, LSP, ...): jump to an
 		-- end of the list like :bnext/:bprevious would
 		target = direction > 0 and infos[1] or infos[#infos]
 	elseif #infos > 1 then
