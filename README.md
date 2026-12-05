@@ -302,7 +302,7 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 [clipmenu](https://github.com/cdown/clipmenu) (replacing diodon) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
 
-* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi`.
+* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi-clipmenu` (use the shared light and dark Rofi themes in dmenu mode).
 * **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, and there's no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
 * **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
 

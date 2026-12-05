@@ -1,0 +1,9 @@
+#!/bin/sh
+
+case "$(gsettings get org.x.apps.portal color-scheme)" in
+  "'prefer-dark'") theme=kanagawa-wave ;;
+  *)              theme=gruvbox-light ;;
+esac
+
+exec rofi -theme "$theme" \
+  -kb-cancel 'Escape,Control+g,Control+bracketleft,Super_L' "$@"

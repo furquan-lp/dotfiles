@@ -1,0 +1,18 @@
+/* Keep the bundled Gruvbox layout and recolor it with Alacritty's Wave palette. */
+@import "gruvbox-light"
+
+* {
+    background:                  #1f1f28;
+    foreground:                  #dcd7ba;
+    border-color:                #727169;
+    alternate-normal-background: #2a2a37;
+    selected-normal-background:  #2d4f67;
+    selected-normal-foreground:  #c8c093;
+
+    active-background:          #c0a36e;
+    selected-active-background: #e6c384;
+    urgent-background:          #c34043;
+    urgent-foreground:          @foreground;
+    selected-urgent-background: #ff5d62;
+    selected-urgent-foreground: @background;
+}

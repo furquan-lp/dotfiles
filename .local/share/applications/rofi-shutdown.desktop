@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Shut Down
+Exec=cinnamon-session-quit --power-off
+TryExec=cinnamon-session-quit
+Icon=system-shutdown
+Terminal=false
+StartupNotify=false
+OnlyShowIn=X-Cinnamon;
+Keywords=poweroff;shutdown;power;
