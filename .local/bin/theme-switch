@@ -1,0 +1,74 @@
+#!/bin/bash
+# Switch the desktop between light and dark.
+#
+#   theme-switch [auto|light|dark]    (default: auto = dark 18:00–06:00)
+#
+# Sets the global dark-mode flag (org.x.apps.portal color-scheme, served to
+# apps as the freedesktop portal's org.freedesktop.appearance color-scheme),
+# which libadwaita apps and browsers follow live. Also switches the things
+# that don't read the flag: the GTK3 and icon themes; for plain GTK4 apps on X11
+# (applied at their next launch), gtk-interface-color-scheme; Alacritty's
+# colours; tmux's status theme; and a mode file that Neovim watches.
+#
+# Run by theme-switch.timer at 06:00 / 18:00 and by theme-switch.service at
+# login. A manual `theme-switch dark` holds until the next 06:00 / 18:00.
+set -euo pipefail
+
+LIGHT_GTK_THEME="Orchis-Compact"
+DARK_GTK_THEME="Orchis-Dark-Compact"
+# -darkPanel: light icons, but panel/tray icons for the (always dark) panel
+LIGHT_ICON_THEME="Flat-Remix-Black-Light-darkPanel"
+DARK_ICON_THEME="Flat-Remix-Black-Dark"
+GTK4_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/settings.ini"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch"
+ALACRITTY_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/themes"
+TMUX_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/tmux"
+
+mode="${1:-auto}"
+if [[ "$mode" == auto ]]; then
+  hour=$((10#$(date +%H)))
+  if ((hour >= 18 || hour < 6)); then mode=dark; else mode=light; fi
+fi
+
+case "$mode" in
+  dark) scheme=prefer-dark gtk_theme="$DARK_GTK_THEME" icon_theme="$DARK_ICON_THEME" alacritty_theme=kanagawa ;;
+  light) scheme=prefer-light gtk_theme="$LIGHT_GTK_THEME" icon_theme="$LIGHT_ICON_THEME" alacritty_theme=gruvbox-light ;;
+  *) echo "Usage: theme-switch [auto|light|dark]" >&2; exit 2 ;;
+esac
+
+# Set a key in settings.ini's [Settings] group, creating file/key as needed.
+set_ini() {
+  local file="$1" key="$2" value="$3"
+  mkdir -p "$(dirname "$file")"
+  [[ -f "$file" ]] || printf '[Settings]\n' >"$file"
+  if grep -q "^${key}=" "$file"; then
+    sed -i "s|^${key}=.*|${key}=${value}|" "$file"
+  elif grep -q '^\[Settings\]' "$file"; then
+    sed -i "/^\[Settings\]/a ${key}=${value}" "$file"
+  else
+    printf '[Settings]\n%s=%s\n' "$key" "$value" >>"$file"
+  fi
+}
+
+# Plain "dark"/"light" for programs that would rather read a file than ask
+# gsettings (Neovim reads and watches it). Written atomically.
+mkdir -p "$STATE_DIR"
+printf '%s\n' "$mode" >"$STATE_DIR/mode.tmp"
+mv -f "$STATE_DIR/mode.tmp" "$STATE_DIR/mode"
+
+# Alacritty imports this link and live-reloads when it's replaced
+ln -sfn "$ALACRITTY_THEMES/$alacritty_theme.toml" "$STATE_DIR/alacritty.toml.tmp"
+mv -Tf "$STATE_DIR/alacritty.toml.tmp" "$STATE_DIR/alacritty.toml"
+
+# Status colours of a running tmux server (tmux.conf picks them at startup)
+if command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
+  tmux source-file -q "$TMUX_CONFIG/tmux.$mode.conf" || true
+fi
+
+set_ini "$GTK4_SETTINGS" gtk-interface-color-scheme "$mode"
+gsettings set org.cinnamon.desktop.interface gtk-theme "$gtk_theme"
+gsettings set org.cinnamon.desktop.interface icon-theme "$icon_theme"
+# Last, so anything reacting to the flag sees the rest already switched.
+gsettings set org.x.apps.portal color-scheme "$scheme"
+
+echo "theme-switch: $mode ($gtk_theme, $icon_theme, $scheme)"

@@ -184,19 +184,13 @@ function SetDefaultTheme()
 		return
 	end
 
-	-- color scheme code
-	local hour = tonumber(os.date("%H"))
-	local dark_theme = "kanagawa-wave"
-	local light_theme = "gruvbox"
-	local work_theme = "nord"
 	if work_machine then
-		vim.cmd.colorscheme(work_theme)
-	elseif hour > 17 or hour <= 5 then
-		vim.cmd.colorscheme(dark_theme)
-	else
-		vim.cmd.colorscheme(light_theme)
-		vim.opt.background = "light"
+		vim.cmd.colorscheme("nord")
+		return
 	end
+
+	-- Light/dark following theme-switch, live (see lua/theme.lua)
+	require("theme").setup({ dark = "kanagawa-wave", light = "gruvbox" })
 end
 
 -- Highlight when yanking (copying) text

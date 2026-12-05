@@ -42,7 +42,7 @@ Launching a bare `nvim` in a project directory restores that project's session. 
 The theme is picked automatically at startup:
 
 * On a Mac (treated as the work machine): `nord`.
-* Otherwise, `kanagawa-wave` after 6pm and before 6am, `gruvbox` (light) during the day.
+* Otherwise, `lua/theme.lua` follows `theme-switch` (see [Desktop light/dark switching](#desktop-lightdark-switching)) through its mode file, `~/.local/state/theme-switch/mode`: `kanagawa-wave` when dark, `gruvbox` (light) when light. Running instances switch live; a colorscheme you picked by hand with `:colorscheme` is left alone. Without the file it falls back to the time of day: dark after 6pm and before 6am.
 * Minimal profile: the built-in `default` scheme with a transparent background, so the terminal's background shows through.
 
 ### Automatic Behaviors
@@ -261,6 +261,22 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 *   **nvim-treesitter-context**: Shows the current code context (e.g., function/class) at the top of the window. Defaults to one line per scope level; use `<leader>c` to toggle full multiline context.
 *   **nvim-colorizer.lua**: Highlights color codes (like hex / rgb) with their actual colors in the buffer.
 
+## Desktop Light/Dark Switching
+
+Cinnamon has a global dark-mode flag, `org.x.apps.portal color-scheme` (Settings → Themes → Settings → Dark mode). Apps read it as the freedesktop portal's `org.freedesktop.appearance color-scheme`, so libadwaita apps and browsers follow it.
+
+* **`theme-switch [auto|light|dark]`** (`.local/bin/`) sets the flag, writes `dark`/`light` to `~/.local/state/theme-switch/mode` (which Neovim reads and watches instead of calling `gsettings`), and sets the things that don't read the flag: the GTK3 theme (`Orchis-Compact` / `Orchis-Dark-Compact`), the icon theme (`Flat-Remix-Black-Light-darkPanel` / `Flat-Remix-Black-Dark`) and `gtk-interface-color-scheme` in `~/.config/gtk-4.0/settings.ini`, for plain GTK4 apps (which on X11 only pick it up at launch). `auto` means dark from 18:00 to 06:00.
+* **`theme-switch.timer`** runs it at 06:00 and 18:00 (missed runs catch up after suspend or boot), and **`theme-switch.service`** runs it at login. A manual `theme-switch dark` holds until the next 06:00 / 18:00. Change modes with `theme-switch` rather than the Dark mode setting in Cinnamon, which only sets the flag (Neovim, the GTK3 and icon themes won't follow).
+* **`orchis-adw-combine`** builds `~/.config/gtk-4.0/gtk.css` from the light and dark Orchis libadwaita styles, with the dark half under `@media (prefers-color-scheme: dark)`, so libadwaita apps restyle live. Rerun it after updating Orchis, and don't use Orchis' `install.sh -l` (it replaces the file with fixed-variant symlinks).
+
+Setup on a new machine: `mkdir -p ~/.config/systemd/user` **before** stowing (otherwise stow links the whole directory and `systemctl enable` writes into the repo), then `orchis-adw-combine` and `systemctl --user enable --now theme-switch.timer theme-switch.service`.
+
+`theme-switch` also handles the terminal side:
+
+* **Alacritty** (`.config/alacritty/`): `alacritty.toml` imports `~/.local/state/theme-switch/alacritty.toml`, a link that `theme-switch` points at `themes/kanagawa.toml` or `themes/gruvbox-light.toml`; Alacritty live-reloads every open window when it changes. The Gruvbox theme is the official alacritty-theme one; Kanagawa is kanagawa.nvim's `kanagawa_wave.toml` with the cursor in `#c8c093`.
+* **tmux**: `tmux.conf` picks its status theme from the mode file at startup (by hour without it), and `theme-switch` re-sources the matching theme file into the default server.
+* **XTerm** still switches by the clock through `uxterm-setcolor` from `.bashrc`, which now only runs under XTerm (`$XTERM_VERSION`).
+
 ## My Tmux Cheatsheet
 
 **Prefix:** `C-a` (the default `C-b` is unbound; press `C-a C-a` to send a literal `C-a` through)
@@ -274,7 +290,7 @@ The configs live in `.config/tmux/`:
 * **`tmux.2.conf`** — a minimal config for a second, nested tmux session: the `tmuxt2` alias in `.bashrc` starts it as a separate server on its own socket (`tmux -L syed-f2`), with prefix `C-space` so it doesn't collide with the outer session's `C-a`.
 * **`tmux.default.conf`** — a reference dump of tmux's stock options; not meant to be loaded.
 
-The theme is picked by time of day, with the same 6pm–6am rule used by `.bashrc` and Neovim: `tmux.conf` sources the dark or light theme file by hour at startup, and `uxterm-setcolor` re-sources the matching theme file into the running default-socket server (the nested `tmuxt2` server is not re-themed). The switch is triggered from `.bashrc` on the first new shell after the hour bucket changes, not the instant the terminal flips modes.
+The theme follows `theme-switch` (see [Desktop light/dark switching](#desktop-lightdark-switching)): `tmux.conf` sources the dark or light theme file at startup from its mode file (by hour without it), and `theme-switch` re-sources the matching theme file into the running default-socket server the moment it switches (the nested `tmuxt2` server is not re-themed). Under XTerm, `uxterm-setcolor` also re-sources it, from `.bashrc` on the first new shell after the hour changes.
 
 ### Machine-Local Overrides
 

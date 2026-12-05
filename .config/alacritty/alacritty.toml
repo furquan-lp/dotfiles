@@ -1,0 +1,19 @@
+# Alacritty, ported from .Xresources (XTerm). XTerm-only settings dropped.
+
+[general]
+# Colours: theme-switch points this at themes/kanagawa.toml or
+# themes/gruvbox-light.toml, and Alacritty live-reloads it on every switch.
+import = ["~/.local/state/theme-switch/alacritty.toml"]
+
+[window]
+dimensions = { columns = 80, lines = 25 }
+
+[font]
+normal = { family = "DroidSansM Nerd Font" }
+size = 11
+
+[cursor]
+style = { shape = "Block", blinking = "On" }
+blink_interval = 500
+# Keep blinking like XTerm, rather than stopping after 5s idle
+blink_timeout = 0

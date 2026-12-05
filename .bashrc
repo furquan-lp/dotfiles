@@ -150,9 +150,11 @@ uxterm_color_scheme() {
     fi
 }
 
-uxterm_color_scheme
+# XTerm only (XTERM_VERSION is set by XTerm and inherited by the tmux it
+# starts); Alacritty's colours come from theme-switch
+[ -n "$XTERM_VERSION" ] && uxterm_color_scheme
 case $- in *i*)
-    [ "$NOTMUX" != "true" ] && [ "$TERM_PROGRAM" != "vscode" ] && [ "$TERM" == "xterm-256color" ] && [ -z "$TMUX" ] && exec tmux
+    [ "$NOTMUX" != "true" ] && [ "$TERM_PROGRAM" != "vscode" ] && { [ "$TERM" == "xterm-256color" ] || [ "$TERM" == "alacritty" ]; } && [ -z "$TMUX" ] && exec tmux
     ;;
 esac
 

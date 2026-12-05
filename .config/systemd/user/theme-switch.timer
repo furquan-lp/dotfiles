@@ -1,0 +1,12 @@
+[Unit]
+Description=Switch desktop light/dark theme at 06:00 and 18:00
+PartOf=graphical-session.target
+
+[Timer]
+OnCalendar=*-*-* 06,18:00:00
+# Catch up on a switch missed while powered off; one missed while
+# suspended fires on resume anyway.
+Persistent=true
+
+[Install]
+WantedBy=graphical-session.target
