@@ -1,0 +1,11 @@
+[Unit]
+Description=Redraw the BitDay timed wallpaper after resume
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/bitday-resume-watch
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target

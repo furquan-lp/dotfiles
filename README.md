@@ -287,6 +287,8 @@ The wallpaper follows the time of day on its own: `.local/share/backgrounds/bitd
 
 **`bitday-timed-xml`** (`.local/bin/`) generates the XML from the schedule at its top: change the timings there and rerun it, rather than editing the XML (it then makes `csd-background` reload it). It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide it schedules the next redraw a whole slide's duration later rather than at the slide's end, so with one slide per image the wallpaper changed up to hours late, and short fades were almost never drawn. So each image is split into 5-minute slides (a change is at most 5 minutes late), and the fades last 10 minutes so a redraw always lands inside one. The lock screen works out the current image itself, so it was never affected.
 
+**`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop kept the image from before the suspend for up to 5 minutes. The service runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and then touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to).
+
 The images aren't in the repo. On a new machine, download `BitDay-1920x1080.zip` from [bitday.me](https://bitday.me/download/#wallpapers) (use the screen's native resolution: scaling the pixel art blurs it), then:
 
 ```sh
@@ -294,6 +296,7 @@ mkdir -p ~/Pictures/walls/bitday ~/.local/share/backgrounds   # the latter befor
 unzip -j BitDay-1920x1080.zip '1920x1080/*' -d ~/Pictures/walls/bitday
 gsettings set org.cinnamon.desktop.background picture-uri "file://$HOME/.local/share/backgrounds/bitday-timed.xml"
 bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their directory
+systemctl --user enable --now bitday-resume-watch.service
 ```
 
 The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.

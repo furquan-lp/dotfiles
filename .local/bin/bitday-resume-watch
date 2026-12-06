@@ -1,0 +1,25 @@
+#!/bin/bash
+# Make csd-background redraw the BitDay wallpaper right after a resume.
+#
+# Its slideshow timers (GLib, monotonic) don't count time asleep, so after a
+# resume the desktop keeps the image from before the suspend until the
+# current timer runs out: up to 5 minutes (see bitday-timed-xml). This waits
+# for logind's PrepareForSleep(false) and touches the XML's link, which makes
+# csd-background reload it and draw the image for the current time.
+#
+# Run by bitday-resume-watch.service.
+set -euo pipefail
+
+XML="$HOME/.local/share/backgrounds/bitday-timed.xml"
+
+# stdbuf: gdbus would otherwise block-buffer its output into the pipe
+stdbuf -oL gdbus monitor --system --dest org.freedesktop.login1 \
+  --object-path /org/freedesktop/login1 |
+  while read -r line; do
+    case "$line" in
+      *"PrepareForSleep (false"*)
+        [[ -e "$XML" ]] && touch -h "$XML"
+        echo "bitday-resume-watch: resumed, reloaded wallpaper"
+        ;;
+    esac
+  done
