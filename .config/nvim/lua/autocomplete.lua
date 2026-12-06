@@ -31,7 +31,7 @@ local M = {}
 local ns = vim.api.nvim_create_namespace("claude_autocomplete")
 
 local config = {
-	enabled = true,
+	enabled = false,
 	backend = "deepseek",
 	debounce_ms = 400,
 	accept_key = "<C-l>",
