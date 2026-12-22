@@ -4,6 +4,20 @@
 set $mod Mod4
 font pango:Noto Sans 9
 
+# Colours follow light/dark: theme-switch merges kanagawa.Xresources or
+# gruvbox-light.Xresources (next to this file) into the X resources and
+# reloads i3 (a few ms; windows are untouched). Defaults: Kanagawa.
+set_from_resource $bg       i3wm.bg       #1f1f28
+set_from_resource $fg       i3wm.fg       #dcd7ba
+set_from_resource $muted    i3wm.muted    #727169
+set_from_resource $focus    i3wm.focus    #2d4f67
+set_from_resource $focus_fg i3wm.focus_fg #dcd7ba
+set_from_resource $tab_bg   i3wm.tab_bg   #2a2a37
+set_from_resource $tab_fg   i3wm.tab_fg   #c8c093
+set_from_resource $urgent   i3wm.urgent   #e82424
+set_from_resource $bar_bg   i3wm.bar_bg   #1f1f28
+set_from_resource $bar_sep  i3wm.bar_sep  #54546d
+
 # --- Session -----------------------------------------------------------------
 
 # User services: starts i3-session.target (and graphical-session.target),
@@ -62,16 +76,16 @@ hide_edge_borders smart
 # Focus moves with the keyboard or a click, not by pointing
 focus_follows_mouse no
 
-# Kanagawa: waveBlue2 (rofi's selection colour) for focus, quiet enough not to
-# draw the eye; the background colour elsewhere. The indicator (the edge where
-# the next window opens) matches the border.
-# class                 border  backgr. text    indicator child_border
-client.focused          #2d4f67 #2d4f67 #dcd7ba #2d4f67   #2d4f67
-client.focused_inactive #2a2a37 #2a2a37 #c8c093 #2a2a37   #1f1f28
-client.unfocused        #1f1f28 #1f1f28 #727169 #1f1f28   #1f1f28
-client.urgent           #e82424 #e82424 #1f1f28 #e82424   #e82424
-client.placeholder      #1f1f28 #1f1f28 #c8c093 #1f1f28   #1f1f28
-client.background       #1f1f28
+# A muted blue for focus (Kanagawa's waveBlue2, rofi's selection colour),
+# quiet enough not to draw the eye; the background colour elsewhere. The
+# indicator (the edge where the next window opens) matches the border.
+# class                 border   backgr.  text      indicator child_border
+client.focused          $focus   $focus   $focus_fg $focus    $focus
+client.focused_inactive $tab_bg  $tab_bg  $tab_fg   $tab_bg   $bg
+client.unfocused        $bg      $bg      $muted    $bg       $bg
+client.urgent           $urgent  $urgent  $bg       $urgent   $urgent
+client.placeholder      $bg      $bg      $tab_fg   $bg       $bg
+client.background       $bg
 
 # Drag floating windows with $mod + left button, resize with the right button
 floating_modifier $mod
@@ -175,12 +189,33 @@ mode "resize" {
 }
 bindsym $mod+r mode "resize"
 
-# Hidden until $mod is held (or an urgent workspace needs attention), like
-# Cinnamon's auto-hiding panel. i3bar can't reveal on mouse hover.
+# Read-only panel: hidden until $mod is held (or an urgent workspace needs
+# attention), like an auto-hiding panel; i3bar can't reveal on mouse hover.
+# What it shows is in ~/.config/i3status/config. Opaque: with i3bar
+# --transparency, tray icons (XEmbed) draw opaque squares on the bar.
 bar {
         status_command i3status
         mode hide
         hidden_state hide
         modifier $mod
+        position bottom
         tray_output primary
+        tray_padding 8
+        # Nerd Font for the status icons, Noto Sans for text
+        font pango:Noto Sans, DroidSansM Nerd Font Propo 11
+        padding 4px 10px
+        separator_symbol "  "
+        workspace_min_width 28
+
+        colors {
+                background $bar_bg
+                statusline $fg
+                separator  $bar_sep
+                # class            border   backgr.  text
+                focused_workspace  $focus   $focus   $focus_fg
+                active_workspace   $bar_bg  $bar_bg  $fg
+                inactive_workspace $bar_bg  $bar_bg  $muted
+                urgent_workspace   $urgent  $urgent  $bg
+                binding_mode       $urgent  $urgent  $bg
+        }
 }

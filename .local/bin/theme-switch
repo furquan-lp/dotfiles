@@ -9,7 +9,8 @@
 # that don't read the flag: the GTK3, icon and Cinnamon desktop themes (the
 # light one patched by orchis-cinnamon-fix); for plain GTK4 apps on X11
 # (applied at their next launch), gtk-interface-color-scheme; Alacritty's
-# colours; tmux's status theme; and a mode file that Neovim watches.
+# colours; tmux's status theme; i3's border and bar colours; and a mode file
+# that Neovim watches.
 #
 # For i3 it also sets org.gnome.desktop.interface (the GTK portal serves its
 # color-scheme as the portal flag there) and writes the config that
@@ -32,6 +33,7 @@ GTK4_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/settings.ini"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch"
 ALACRITTY_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/themes"
 TMUX_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/tmux"
+I3_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/i3"
 XSETTINGS_BASE="${XDG_CONFIG_HOME:-$HOME/.config}/xsettingsd/base.conf"
 
 mode="${1:-auto}"
@@ -41,8 +43,8 @@ if [[ "$mode" == auto ]]; then
 fi
 
 case "$mode" in
-  dark) scheme=prefer-dark gtk_theme="$DARK_GTK_THEME" icon_theme="$DARK_ICON_THEME" desktop_theme="$DARK_DESKTOP_THEME" alacritty_theme=kanagawa ;;
-  light) scheme=prefer-light gtk_theme="$LIGHT_GTK_THEME" icon_theme="$LIGHT_ICON_THEME" desktop_theme="$LIGHT_DESKTOP_THEME" alacritty_theme=gruvbox-light ;;
+  dark) scheme=prefer-dark gtk_theme="$DARK_GTK_THEME" icon_theme="$DARK_ICON_THEME" desktop_theme="$DARK_DESKTOP_THEME" alacritty_theme=kanagawa i3_colors=kanagawa ;;
+  light) scheme=prefer-light gtk_theme="$LIGHT_GTK_THEME" icon_theme="$LIGHT_ICON_THEME" desktop_theme="$LIGHT_DESKTOP_THEME" alacritty_theme=gruvbox-light i3_colors=gruvbox-light ;;
   *) echo "Usage: theme-switch [auto|light|dark]" >&2; exit 2 ;;
 esac
 
@@ -73,6 +75,14 @@ mv -Tf "$STATE_DIR/alacritty.toml.tmp" "$STATE_DIR/alacritty.toml"
 # Status colours of a running tmux server (tmux.conf picks them at startup)
 if command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
   tmux source-file -q "$TMUX_CONFIG/tmux.$mode.conf" || true
+fi
+
+# i3's window border and bar colours: its config reads them from X resources
+# (set_from_resource), so merge the palette and reload i3 (a few ms, windows
+# untouched). Outside i3 the reload just fails; the resources are harmless.
+if command -v xrdb >/dev/null && [ -n "${DISPLAY:-}" ]; then
+  xrdb -merge "$I3_CONFIG/$i3_colors.Xresources"
+  i3-msg -q reload >/dev/null 2>&1 || true
 fi
 
 set_ini "$GTK4_SETTINGS" gtk-interface-color-scheme "$mode"
