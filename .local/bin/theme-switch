@@ -11,6 +11,11 @@
 # (applied at their next launch), gtk-interface-color-scheme; Alacritty's
 # colours; tmux's status theme; and a mode file that Neovim watches.
 #
+# For i3 it also sets org.gnome.desktop.interface (the GTK portal serves its
+# color-scheme as the portal flag there) and writes the config that
+# xsettingsd.service serves to GTK apps. Both are harmless under Cinnamon, so
+# everything is set in every session.
+#
 # Run by theme-switch.timer at 06:00 / 18:00 and by theme-switch.service at
 # login. A manual `theme-switch dark` holds until the next 06:00 / 18:00.
 set -euo pipefail
@@ -27,6 +32,7 @@ GTK4_SETTINGS="${XDG_CONFIG_HOME:-$HOME/.config}/gtk-4.0/settings.ini"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch"
 ALACRITTY_THEMES="${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/themes"
 TMUX_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/tmux"
+XSETTINGS_BASE="${XDG_CONFIG_HOME:-$HOME/.config}/xsettingsd/base.conf"
 
 mode="${1:-auto}"
 if [[ "$mode" == auto ]]; then
@@ -73,7 +79,18 @@ set_ini "$GTK4_SETTINGS" gtk-interface-color-scheme "$mode"
 gsettings set org.cinnamon.desktop.interface gtk-theme "$gtk_theme"
 gsettings set org.cinnamon.desktop.interface icon-theme "$icon_theme"
 gsettings set org.cinnamon.theme name "$desktop_theme"
+
+# i3: GTK3 apps get their theme from xsettingsd, which reloads on SIGHUP
+{
+  cat "$XSETTINGS_BASE"
+  printf 'Net/ThemeName "%s"\nNet/IconThemeName "%s"\n' "$gtk_theme" "$icon_theme"
+} >"$STATE_DIR/xsettingsd.conf.tmp"
+mv -f "$STATE_DIR/xsettingsd.conf.tmp" "$STATE_DIR/xsettingsd.conf"
+systemctl --user try-reload-or-restart xsettingsd.service 2>/dev/null || true
+gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme"
+gsettings set org.gnome.desktop.interface icon-theme "$icon_theme"
 # Last, so anything reacting to the flag sees the rest already switched.
-gsettings set org.x.apps.portal color-scheme "$scheme"
+gsettings set org.x.apps.portal color-scheme "$scheme"         # Cinnamon (xapp portal)
+gsettings set org.gnome.desktop.interface color-scheme "$scheme"  # i3 (GTK portal)
 
 echo "theme-switch: $mode ($gtk_theme, $icon_theme, $desktop_theme, $scheme)"

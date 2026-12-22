@@ -11,6 +11,12 @@ set -uo pipefail
 # Units need the display, and dbus-activated services too
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
   XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+# i3-only Alacritty settings (translucent background): a link Alacritty
+# imports, removed again below so Cinnamon's terminals stay opaque
+session_state="${XDG_STATE_HOME:-$HOME/.local/state}/i3-session"
+mkdir -p "$session_state"
+ln -sfn "${XDG_CONFIG_HOME:-$HOME/.config}/alacritty/i3.toml" "$session_state/alacritty.toml"
+
 systemctl --user start i3-session.target
 
 # Block until i3 really exits. i3 sends a shutdown event with change "exit"
@@ -28,3 +34,4 @@ done
 # Stopping graphical-session.target stops i3-session.target (BindsTo) and
 # every unit PartOf it.
 systemctl --user stop graphical-session.target
+rm -f "$session_state/alacritty.toml"

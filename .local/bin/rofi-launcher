@@ -1,8 +1,9 @@
 #!/bin/sh
 
-case "$(gsettings get org.x.apps.portal color-scheme)" in
-  "'prefer-dark'") theme=kanagawa-wave ;;
-  *)              theme=gruvbox-light ;;
+# theme-switch's mode file, as Neovim reads it: the same in every session
+case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch/mode" 2>/dev/null)" in
+  dark) theme=kanagawa-wave ;;
+  *)    theme=gruvbox-light ;;
 esac
 
 # Super toggles the menu. In Cinnamon, Super_L opens it, so pressing it again

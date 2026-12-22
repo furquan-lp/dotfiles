@@ -53,3 +53,14 @@ gnome*color14:      #34e2e2
 ! white
 gnome*color7:       #d3d7cf
 gnome*color15:      #eeeeec
+
+! Font rendering and cursor for non-GTK apps (Alacritty, rofi, XTerm), as
+! Cinnamon publishes them; in i3 only this sets them. Xft.dpi is the Cinnamon
+! text scaling of 1.1 (96 * 1.1); xsettingsd gives GTK apps the same.
+Xft.dpi:       105.6
+Xft.antialias: 1
+Xft.hinting:   1
+Xft.hintstyle: hintslight
+Xft.rgba:      rgb
+Xcursor.theme: breeze_cursors
+Xcursor.size:  24
