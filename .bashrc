@@ -185,8 +185,8 @@ case ":$PATH:" in
 esac
 # pnpm end
 
-# golang
-export PATH=$PATH:/usr/local/go/bin
+# golang (manually installed)
+#export PATH=$PATH:/usr/local/go/bin
 
 # cargo/rust
 export CARGO_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cargo"
