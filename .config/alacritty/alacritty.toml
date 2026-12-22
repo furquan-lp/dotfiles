@@ -3,12 +3,7 @@
 [general]
 # Colours: theme-switch points this at themes/kanagawa.toml or
 # themes/gruvbox-light.toml, and Alacritty live-reloads it on every switch.
-# i3 only (translucent background): a link i3-session creates and removes, see
-# i3.toml. Later imports win, but these two set different things.
-import = [
-  "~/.local/state/theme-switch/alacritty.toml",
-  "~/.local/state/i3-session/alacritty.toml",
-]
+import = ["~/.local/state/theme-switch/alacritty.toml"]
 
 [window]
 dimensions = { columns = 80, lines = 25 }

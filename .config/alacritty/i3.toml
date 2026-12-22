@@ -1,9 +1,0 @@
-# Alacritty settings for i3 only: alacritty.toml imports
-# ~/.local/state/i3-session/alacritty.toml, a link to this file that
-# i3-session creates at login and removes when i3 exits (Alacritty skips a
-# missing import silently). Under Cinnamon, Muffin doesn't blur, so a
-# translucent terminal there would just show the windows behind it.
-
-[window]
-# Background only: text stays opaque. picom blurs what shows through.
-opacity = 0.9
