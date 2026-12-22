@@ -2,6 +2,21 @@
 
 [![Neovim setup showing the mini.files explorer, inline color previews, split editing, floating editor, inline Git blame, AI selection transform, definition preview, and a labeled statusline with mode, Git branch, diff summary, LSP clients, file path, file type, encoding, line endings, buffer size, and line:column](docs/images/neovim-overview.png)](docs/images/neovim-overview.png)
 
+## Setup
+
+Clone the repo to `~/dotfiles` and link it into the home directory with GNU Stow, which links everything except what `.stow-local-ignore` lists (this README, `docs/`, `etc/`, `.config/vim`, `*bak`/`*old` backups).
+
+Create these directories first. Where a directory doesn't exist yet, stow links the whole directory instead of the files in it, and anything that later writes there (`systemctl enable`, Cinnamon's applets and startup settings, GTK's bookmarks, `go install`, clipmenu's install) would write into the repo. Ignoring files in `.stow-local-ignore` can't prevent this: stow still links a parent directory that doesn't exist.
+
+```sh
+mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/backgrounds \
+  ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart
+git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
+cd ~/dotfiles && stow .
+```
+
+Then: install the [system files](#system-files), set up the [i3 session](#i3-session), [light/dark switching](#desktop-lightdark-switching), the [wallpaper](#wallpaper-bitday), [rofi](#rofi-launcher) and [clipmenu](#clipboard-history-clipmenu).
+
 ## My Neovim Cheatsheet
 
 **Leader Key:** `,`
@@ -195,12 +210,12 @@ These keymaps are active in **Insert Mode** when the completion menu is visible.
 
 ### **AI Ghost Completions (Full Profile)**
 
-Debounced (400ms) ghost-text suggestions at the cursor, with pluggable backends:
+Debounced (400ms) ghost-text suggestions at the cursor, with pluggable backends. **Off by default**: turn it on with `<leader>ta`.
 
 *   **`deepseek`** (default) — DeepSeek V4 Flash through its native fill-in-the-middle endpoint (`api.deepseek.com/beta`, prompt+suffix); one streaming `curl` per request, cancelled the moment you keep typing.
 *   **`mistral`** — Codestral 2508 through Mistral's FIM endpoint. Currently on a free-tier key, so rate limits (~1 req/s) apply; the debounce keeps usage mostly under them and throttled requests are silently dropped.
 *   **`qwen`** (experimental) — Qwen3-Coder 480B via OpenRouter's raw completions route, hand-building the `<|fim_prefix|>…<|fim_suffix|>…<|fim_middle|>` prompt and pinned to DeepInfra (the one provider verified to pass FIM tokens through untemplated). The model over-generates past the join point; the shared overlap trimming cleans that up.
-*   **`claude`** — the original persistent `claude -p` worker (Haiku, thinking disabled) prompting a chat model with the buffer split at a `<CURSOR>` marker; recycled every 25 completions.
+*   **`claude`** — a persistent `claude -p` worker (Haiku, thinking disabled) prompting a chat model with the buffer split at a `<CURSOR>` marker; recycled every 25 completions.
 
 The HTTP backends read API keys from `~/.config/llm/secrets/{deepseek,mistral-free,openrouter}`. If the configured backend can't run (missing key file / missing `claude` binary), the module falls back to `claude`, or silently stays off. Switch at runtime with `:ClaudeCompleteBackend {deepseek|mistral|qwen|claude}`.
 
@@ -215,7 +230,7 @@ Suggestions stream in as dimmed virtual text; typing, moving the cursor, or leav
 
 ### **AI Selection Transform (OpenRouter)**
 
-Cursor-style "Cmd-K": select lines in visual mode, describe the change in a small floating prompt, and the selection is rewritten in place by GPT-5.6 Luna with reasoning off. Selections operate on whole lines; the whole file is sent as context (a context-size experiment in the bench showed it fixes edits that depend on definitions far from the selection at ~0.1 s extra), trimmed to a window around the selection only past ~48 KB. The result is applied as a single undo step — `u` reverts it — and is discarded (with a notice) if the buffer changed while the model was working.
+Cursor-style "Cmd-K": select lines in visual mode, describe the change in a small floating prompt, and the selection is rewritten in place by GPT-5.6 Luna with reasoning off. Selections operate on whole lines. The whole file is sent as context, so edits that depend on definitions far from the selection work; past ~48 KB it's trimmed to a window around the selection. The result is applied as a single undo step — `u` reverts it — and is discarded (with a notice) if the buffer changed while the model was working.
 
 | Keymap | Mode(s) | Description |
 | --- | --- | --- |
@@ -226,7 +241,7 @@ Cursor-style "Cmd-K": select lines in visual mode, describe the change in a smal
 
 ### **Formatting (`conform.nvim`, Full Profile)**
 
-Buffers are also formatted automatically on save (1s timeout, falling back to the LSP formatter), except for C/C++ files.
+Buffers are also formatted automatically on save (1s timeout, falling back to the LSP formatter), except C, C++ and Java files.
 
 | Keymap | Mode(s) | Description |
 | --- | --- | --- |
@@ -247,6 +262,14 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 
 ---
 
+### **Java**
+
+| Keymap | Mode(s) | Description |
+| --- | --- | --- |
+| `<leader>r` | Normal | Save and run the current file in a terminal split: the project's `run` script if one exists in a parent directory, otherwise `java File.java`. |
+
+---
+
 ### **Plugin-Provided Features (No Keymaps, Full Profile)**
 
 *   **guess-indent.nvim**: Automatically detects and sets indentation settings per file.
@@ -263,102 +286,156 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 
 ## System Files
 
-`etc/` holds configuration for system paths, laid out as under `/etc`. Stow ignores it (`.stow-local-ignore`): system files are root-owned copies, not links into a home directory.
+`etc/` holds configuration for system paths, laid out as under `/etc`. Stow ignores it: these are root-owned copies, not links into the home directory.
 
 * **`etc/systemd/logind.conf.d/power-key.conf`** makes the power button suspend instead of powering off (logind's default). Cinnamon handles the button itself, so this only matters in i3.
-* **`etc/X11/xorg.conf.d/50-touchpad.conf`** turns on tap-to-click, tap-and-drag, natural scrolling and disable-while-typing for every X session. Cinnamon sets these at runtime, but libinput's defaults have tapping and natural scrolling off, so without this file they're off in i3. It's named `50-` so it comes after the stock `40-libinput.conf` in `/usr/share/X11/xorg.conf.d/`.
+* **`etc/X11/xorg.conf.d/50-touchpad.conf`** turns on tap-to-click, tap-and-drag, natural scrolling and disable-while-typing for every X session. Cinnamon sets these itself, but libinput's defaults have tapping and natural scrolling off, so without this file they're off in i3. The `50-` prefix makes it load after the stock `/usr/share/X11/xorg.conf.d/40-libinput.conf`.
+* **`etc/UPower/UPower.conf.d/60-battery-low.conf`** sets UPower's low-battery level to 10% (UPower's default is 20%), the level poweralertd warns at in i3. Critical (5%) and the critical action at 2% (hibernate, or power off) keep UPower's defaults.
 
-Install them (and again after changing them here):
+Install them, and again after changing them here:
 
 ```sh
 cd ~/dotfiles
 sudo install -Dm644 etc/systemd/logind.conf.d/power-key.conf /etc/systemd/logind.conf.d/power-key.conf
 sudo install -Dm644 etc/X11/xorg.conf.d/50-touchpad.conf /etc/X11/xorg.conf.d/50-touchpad.conf
+sudo install -Dm644 etc/UPower/UPower.conf.d/60-battery-low.conf /etc/UPower/UPower.conf.d/60-battery-low.conf
+sudo systemctl restart upower
 ```
 
 The touchpad file applies from the next login. Reboot for the power-key file: restarting `systemd-logind` in a running session can end it.
 
-In i3, logind handles the lid as well (`HandleLidSwitch=suspend`, its default; under Cinnamon `csd-power` does). logind ignores the lid for 30 seconds after boot, resume or a display change (`HoldoffTimeoutSec`), so closing it right after a resume does nothing.
+In i3, logind also handles the lid (`HandleLidSwitch=suspend`, its default; Cinnamon's `csd-power` does it there). logind ignores the lid for 30 seconds after boot, resume or a display change (`HoldoffTimeoutSec`), so closing it right after a resume does nothing.
 
 ## i3 Session
 
-Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, ...). In i3 nothing does, so:
+i3 is a second X session next to Cinnamon (pick it in LightDM's session menu). Everything in this section runs only in i3. Packages:
 
-* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec --no-startup-id ~/.local/bin/i3-session`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. Units only for i3 (`bitday-wallpaper.service`, `picom.service`) are `WantedBy=i3-session.target`.
-* It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). That matters: the user's systemd outlives the X session (the tmux server keeps it alive), so i3-only units would otherwise keep running into the next Cinnamon login.
+```sh
+sudo apt install i3 dex xss-lock picom xwallpaper imagemagick xsettingsd xdg-desktop-portal-gtk \
+  mate-polkit xcape xautolock poweralertd brightnessctl playerctl dunst
+```
 
-**`.config/i3/config`** is the stock config with these changes:
+`i3` brings `i3lock`, `i3status` and `dmenu`. `mate-polkit` is the password prompt for admin actions; it, `nm-applet` and the other XDG autostart entries are started by `dex`.
 
-* **Keys:** Win is `$mod`. Focus and move use `h j k l` like tmux and Neovim (stock i3 uses `j k l ;`); split-horizontal moves to `$mod+b`, and focus-toggle between tiled and floating to `$mod+t`, since `$mod+space` opens rofi's window list. `$mod+Return` opens Alacritty. Brightness (`brightnessctl`), media (`playerctl`) and volume keys (5% steps) work.
-* **Bar:** hidden until Win is held, like Cinnamon's auto-hiding panel (i3bar can't reveal on hover). The tray is on the primary screen.
-* **Locking:** `xss-lock` runs `i3lock` (Kanagawa background) before suspend and when the X screensaver fires after 15 minutes idle (`xset s 900`); the screen turns off a minute later (`xset dpms`). Lid close and the power button go through logind (see [System Files](#system-files)).
-* **Startup:** `i3-session`, then `dex` for XDG autostart entries (nm-applet, the polkit agent, ...), key repeat as in Cinnamon (`xset r rate 500 33`), and `xcape`, which turns a tap of Super into `Super+d`. These `exec` lines only run at login, not on `$mod+Shift+r`.
-* **picom** runs from **`picom.service`** with **`.config/picom/picom.conf`** (GLX backend and vsync for now: picom 13 won't start without an explicit backend). **`.config/autostart/picom.desktop`** hides its XDG autostart entry, which Cinnamon would otherwise run too, alongside its own compositor.
+### Session services
 
-Setup on a new machine: `mkdir -p ~/.config/autostart` before stowing (Cinnamon writes its startup-app settings there), then `systemctl --user enable bitday-wallpaper.service picom.service`.
+Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, bitday-resume-watch). In i3 nothing does, so:
+
+* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`.
+* It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). The user's systemd outlives the X session (the tmux server keeps it alive), so without this the i3-only units would keep running into the next Cinnamon login.
+
+Enable the i3-only units once:
+
+```sh
+systemctl --user enable picom.service xsettingsd.service bitday-wallpaper.service battery-idle-suspend.service
+systemctl --user add-wants i3-session.target poweralertd.service
+```
+
+poweralertd's packaged unit is `WantedBy=graphical-session.target`, so a plain `enable` would also run it under Cinnamon, which has its own battery warnings.
+
+### Config
+
+**`.config/i3/config`** is the stock i3 config with these changes:
+
+* **Keys:** Win is `$mod`. Focus and move use `h j k l` like tmux and Neovim (stock i3 uses `j k l ;`), so split-horizontal is `$mod+b`. `$mod+space` opens rofi's window list, so the tiled/floating focus toggle is `$mod+t`. `$mod+Return` opens Alacritty, and rofi has `$mod+d` and a tap of Super (see [Rofi Launcher](#rofi-launcher)). Volume (5% steps), brightness (`brightnessctl`) and media keys (`playerctl`) work.
+* **Bar:** hidden until Win is held, like an auto-hiding panel (i3bar can't reveal on mouse hover). The tray is on the primary screen.
+* **Locking:** `xss-lock` runs `i3lock` (Kanagawa background) before suspend, and when the X screensaver fires after 15 minutes idle (`xset s 900`). The screen turns off a minute later (`xset dpms`). The lid and the power button go through logind (see [System Files](#system-files)).
+* **Startup:** `i3-session`, `dex` for XDG autostart entries, key repeat of 500ms delay / 30ms interval (`xset r rate 500 33`, as in Cinnamon), and `xcape`, which turns a tap of Super into `Super+d`. `exec` lines only run at login, not on `$mod+Shift+r`.
+
+### Compositor (picom)
+
+**`picom.service`** runs picom with **`.config/picom/picom.conf`**: the GLX backend (picom 13 won't start without one set) with vsync, soft shadows, quick fades, and a frosted blur behind translucent windows such as rofi's 85% panel. Opaque windows look the same with or without blur. Rules adjust some windows:
+
+* No shadow on i3bar, fullscreen windows, windows hidden in tabbed or stacked containers, and GTK apps with client-side decorations (they draw their own).
+* Menus and tooltips don't fade in, since picom fades every window otherwise; instant menus feel snappier. Menus aren't blurred either (they're opaque).
+* GTK menus are rounded by picom at Orchis' 9px. i3 doesn't support `_GTK_FRAME_EXTENTS`, so GTK draws its menus without the transparent margin it uses under Cinnamon, and the theme's rounded corners come out black.
+* Firefox's menus and panels get no shadow or blur from picom: they draw their own inside a transparent margin, which picom would otherwise shadow and blur as a box.
+
+**`.config/autostart/picom.desktop`** hides picom's XDG autostart entry (`Hidden=true`). Cinnamon would otherwise start picom too, alongside Muffin, its own compositor.
+
+### Battery
+
+* **poweralertd** (Debian's package and user service) shows UPower's low (10%) and critical (5%) battery warnings, and plugging or unplugging the charger, as notifications.
+* **`battery-idle-suspend.service`** runs `xautolock -time 60 -detectsleep`, which runs **`battery-idle-suspend`** (`.local/bin/`) after an hour idle. It suspends only if no AC adapter is online, as Cinnamon does (an hour idle on battery, never on AC). xautolock fires once per idle stretch: idle on AC at the hour mark and then unplugged suspends only after the next idle hour.
 
 ## Desktop Light/Dark Switching
 
-Cinnamon has a global dark-mode flag, `org.x.apps.portal color-scheme` (Settings → Themes → Settings → Dark mode). Apps read it as the freedesktop portal's `org.freedesktop.appearance color-scheme`, so libadwaita apps and browsers follow it.
+**`theme-switch [auto|light|dark]`** (`.local/bin/`) switches the whole desktop, in Cinnamon and i3 alike. `auto` means dark from 18:00 to 06:00. **`theme-switch.timer`** runs it at 06:00 and 18:00 (missed runs catch up after suspend or boot), and **`theme-switch.service`** at login, so a manual `theme-switch dark` holds until the next 06:00 or 18:00. It sets:
 
-* **`theme-switch [auto|light|dark]`** (`.local/bin/`) sets the flag, writes `dark`/`light` to `~/.local/state/theme-switch/mode` (which Neovim reads and watches instead of calling `gsettings`), and sets the things that don't read the flag: the GTK3 theme (`Orchis-Compact` / `Orchis-Dark-Compact`), the Cinnamon desktop theme (the same names; the light one needs `orchis-cinnamon-fix`), the icon theme (`Flat-Remix-Black-Light-darkPanel` / `Flat-Remix-Black-Dark`; `-darkPanel` only changes the tray icons, for the panel, which Orchis keeps dark in its light theme too) and `gtk-interface-color-scheme` in `~/.config/gtk-4.0/settings.ini`, for plain GTK4 apps (which on X11 only pick it up at launch). `auto` means dark from 18:00 to 06:00.
-* **`theme-switch.timer`** runs it at 06:00 and 18:00 (missed runs catch up after suspend or boot), and **`theme-switch.service`** runs it at login. A manual `theme-switch dark` holds until the next 06:00 / 18:00. Change modes with `theme-switch` rather than the Dark mode setting in Cinnamon, which only sets the flag (Neovim, the GTK3 and icon themes won't follow).
-* **`orchis-adw-combine`** builds `~/.config/gtk-4.0/gtk.css` from the light and dark Orchis libadwaita styles, with the dark half under `@media (prefers-color-scheme: dark)`, so libadwaita apps restyle live. Rerun it after updating Orchis, and don't use Orchis' `install.sh -l` (it replaces the file with fixed-variant symlinks).
-* **`orchis-cinnamon-fix`** patches the light Orchis Cinnamon (desktop) themes for Cinnamon 6.6, whose menu, calendar and power applets use style classes Orchis doesn't style ([Orchis#583](https://github.com/vinceliuice/Orchis-theme/issues/583)). Cinnamon's default stylesheet is only a fallback for elements that no theme rule matches, and it's dark-only, so in the light themes the menu sidebar and highlights came out dark and the calendar and battery text white-on-white. The script appends, between marker comments, the default rules for those classes without their colours (copied from `/usr/share/cinnamon/theme/cinnamon.css` at run time) plus colours from Orchis' light palette. Rerun it after updating Orchis or Cinnamon.
+* **Dark-mode flag:** the freedesktop portal's `org.freedesktop.appearance color-scheme`, which libadwaita apps and browsers follow live. Cinnamon's portal (xapp) serves it from `org.x.apps.portal color-scheme`, and i3's (GTK) from `org.gnome.desktop.interface color-scheme`; `theme-switch` sets both. Use `theme-switch` rather than Cinnamon's Dark mode setting, which only sets the first.
+* **Mode file:** `dark` or `light` in `~/.local/state/theme-switch/mode`, which Neovim, rofi and tmux read instead of asking `gsettings`.
+* **GTK3 theme** (`Orchis-Compact` / `Orchis-Dark-Compact`) and **icon theme** (`Flat-Remix-Black-Light-darkPanel` / `Flat-Remix-Black-Dark`; `-darkPanel` only changes the tray icons, to light ones for a dark panel: Cinnamon's, which Orchis keeps dark in its light theme, and i3bar), in both `org.cinnamon.desktop.interface` and `org.gnome.desktop.interface`.
+* **Cinnamon desktop theme** (the same Orchis names; the light one needs `orchis-cinnamon-fix`).
+* **xsettingsd** (i3): writes `~/.local/state/theme-switch/xsettingsd.conf`, **`.config/xsettingsd/base.conf`** plus the two themes, and reloads **`xsettingsd.service`**, which serves it to running GTK apps (Cinnamon's `csd-xsettings` does this there).
+* **GTK4:** `gtk-interface-color-scheme` in `~/.config/gtk-4.0/settings.ini`, for plain GTK4 apps, which on X11 only read it at launch.
+* **Alacritty and tmux** colours (see below).
 
-* **`.config/gtk-3.0/gtk.css`** holds user GTK3 overrides: for now, a stronger shadow under the white desktop icon labels (`nemo-desktop`: Nemo's own default, which Orchis replaces with a faint one that washes out on BitDay's daytime sky).
+Nothing in it checks which desktop is running: the settings for the other one are harmless.
 
-Setup on a new machine: `mkdir -p ~/.config/systemd/user ~/.config/gtk-3.0` **before** stowing (otherwise stow links the whole directories: `systemctl enable` and GTK, e.g. its `bookmarks`, would write into the repo), then `orchis-adw-combine`, `orchis-cinnamon-fix` and `systemctl --user enable --now theme-switch.timer theme-switch.service`.
+**`.config/xdg-desktop-portal/i3-portals.conf`** picks the GTK portal backend for i3. It declares `UseIn=gnome`, so without this file i3 gets no backend and apps see no dark-mode preference.
 
-`theme-switch` also handles the terminal side:
+**`base.conf`** and **`.Xresources`** (for non-GTK apps: Alacritty, rofi, XTerm) give i3 the font rendering, cursor (`breeze_cursors`, 24) and DPI that Cinnamon publishes: 105.6, which is Cinnamon's text scaling of 1.1. Edit `base.conf`, then rerun `theme-switch`.
+
+Theme helpers (rerun them after updating Orchis or Cinnamon):
+
+* **`orchis-adw-combine`** builds `~/.config/gtk-4.0/gtk.css` from the light and dark Orchis libadwaita styles, with the dark half under `@media (prefers-color-scheme: dark)`, so libadwaita apps restyle live. Don't use Orchis' `install.sh -l`: it replaces the file with fixed-variant symlinks.
+* **`orchis-cinnamon-fix`** patches the light Orchis Cinnamon themes for Cinnamon 6.6, whose menu, calendar and power applets use style classes Orchis doesn't style ([Orchis#583](https://github.com/vinceliuice/Orchis-theme/issues/583)). For those, Cinnamon falls back to its default stylesheet, which is dark-only: the menu sidebar and highlights come out dark and the calendar and battery text white-on-white. The script appends, between marker comments, the default rules for those classes without their colours (copied from `/usr/share/cinnamon/theme/cinnamon.css` when it runs) plus colours from Orchis' light palette.
+
+**`.config/gtk-3.0/gtk.css`** holds GTK3 overrides: a stronger shadow under the white desktop icon labels (`nemo-desktop`). Orchis replaces Nemo's own label shadow with a faint one that washes out on BitDay's daytime sky.
+
+Setup: run `orchis-adw-combine` and `orchis-cinnamon-fix`, then `systemctl --user enable --now theme-switch.timer theme-switch.service`.
+
+The terminal side:
 
 * **Alacritty** (`.config/alacritty/`): `alacritty.toml` imports `~/.local/state/theme-switch/alacritty.toml`, a link that `theme-switch` points at `themes/kanagawa.toml` or `themes/gruvbox-light.toml`; Alacritty live-reloads every open window when it changes. The Gruvbox theme is the official alacritty-theme one; Kanagawa is kanagawa.nvim's `kanagawa_wave.toml` with the cursor in `#c8c093`.
-  * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Files opened from Nemo run `alacritty -e nvim` without a shell, so Neovim's `init.lua` does the same. Remove both once Debian's Muffin includes the fix.
+  * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Files opened from Nemo run `alacritty -e nvim` without a shell, so Neovim's `init.lua` does the same. Remove both once Debian's Muffin includes the fix (check with `dpkg-query -W muffin`). They're harmless in i3.
 * **tmux**: `tmux.conf` picks its status theme from the mode file at startup (by hour without it), and `theme-switch` re-sources the matching theme file into the default server.
-* **XTerm** still switches by the clock through `uxterm-setcolor` from `.bashrc`, which now only runs under XTerm (`$XTERM_VERSION`).
+* **XTerm** doesn't follow `theme-switch`: it switches by the clock through `uxterm-setcolor`, which `.bashrc` runs only under XTerm (`$XTERM_VERSION`), using the colour files in `.config/X11/`.
 
-### Wallpaper (BitDay)
+## Wallpaper (BitDay)
 
-The wallpaper follows the time of day on its own: `.local/share/backgrounds/bitday-timed.xml` is a GNOME timed-slideshow XML, which Cinnamon's `csd-background` plays natively (no timer needed). It cycles BitDay's 12 images on a schedule set for Bangalore's daylight, which varies little over the year: sunrise (Mid Morning) by 06:15, the sun on the horizon (Mid Evening) by 17:45, Early Night by 19:00. The timings that come with BitDay (from [gnome-backgrounds-bitday](https://github.com/ghisvail/gnome-backgrounds-bitday)) suit a European summer instead, with sunset at 20:00. Each image fades into the next over the 10 minutes before its time.
+The wallpaper follows the time of day through BitDay's 12 images, on a schedule set for Bangalore's daylight, which varies little over the year: sunrise (Mid Morning) by 06:15, the sun on the horizon (Mid Evening) by 17:45, Early Night by 19:00. (The timings that come with BitDay, from [gnome-backgrounds-bitday](https://github.com/ghisvail/gnome-backgrounds-bitday), suit a European summer, with sunset at 20:00.) Each image fades into the next over the 10 minutes before its time.
 
-**`.config/bitday/schedule.sh`** holds the schedule and the fade length, shared by both wallpaper scripts. **`bitday-timed-xml`** (`.local/bin/`) generates the XML from it: change the timings there and rerun it, rather than editing the XML (it then makes `csd-background` reload it; restart `bitday-wallpaper.service` in i3). It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide it schedules the next redraw a whole slide's duration later rather than at the slide's end, so with one slide per image the wallpaper changed up to hours late, and short fades were almost never drawn. So each image is split into 5-minute slides (a change is at most 5 minutes late), and the fades last 10 minutes so a redraw always lands inside one. The lock screen works out the current image itself, so it was never affected.
+**`.config/bitday/schedule.sh`** holds the schedule and the fade length for both sessions. After changing it, rerun `bitday-timed-xml` (Cinnamon) and restart `bitday-wallpaper.service` (i3).
 
-**`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop kept the image from before the suspend for up to 5 minutes. The service runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and then touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to).
+**Cinnamon** plays `.local/share/backgrounds/bitday-timed.xml`, a GNOME timed-slideshow XML, natively in `csd-background`.
 
-**`bitday-wallpaper`** (`.local/bin/`) draws the same schedule in i3, where nothing plays the XML (`csd-background` runs without Cinnamon but never draws). Outside fades it sets the image with `xwallpaper`. During each fade it blends the two images with ImageMagick every 15 seconds and sets the blend, written with fast PNG compression to `$XDG_RUNTIME_DIR` (about 0.17s of CPU per frame, roughly 2 minutes a day). It works out the image from the clock on every pass and never sleeps longer than a minute, so it catches up within a minute of a resume. **`bitday-wallpaper.service`** runs it, `WantedBy=i3-session.target` so it never starts under Cinnamon (see [i3 Session](#i3-session)). wallutils' `settimed` was tried first: on X11 it needs feh, and a transition is only a single 50% blend halfway through.
+* **`bitday-timed-xml`** (`.local/bin/`) generates the XML from the schedule, so don't edit the XML. It then makes `csd-background` reload it. It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide, it schedules the next redraw a whole slide's duration later rather than at the slide's end, so one slide per image would change the wallpaper up to hours late and almost never draw the fades. So each image is split into 5-minute slides (a change is at most 5 minutes late), and each fade lasts 10 minutes, so a redraw always lands inside it. The lock screen works out the current image itself, so it isn't affected.
+* **`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop would keep the image from before the suspend for up to 5 minutes. It runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to). It also runs in i3, where it does nothing useful but no harm.
 
-* **Known gap, more than one monitor:** it only redraws when the image or blend changes, so after connecting a monitor (or any other screen change) the new screen can stay blank or the old one wrongly sized until the next change, up to hours outside fades. Run `systemctl --user restart bitday-wallpaper`; if a second monitor ever becomes a regular thing, have an autorandr postswitch hook do it.
+**i3** has nothing that plays the XML (`csd-background` starts without Cinnamon but never draws), so **`bitday-wallpaper`** (`.local/bin/`), run by **`bitday-wallpaper.service`**, draws the schedule itself. Outside fades it sets the image with `xwallpaper`. During a fade it blends the two images with ImageMagick every 15 seconds and sets the blend, written with fast PNG compression to `$XDG_RUNTIME_DIR` (about 0.17s of CPU per frame, roughly 2 minutes a day). It works out the image from the clock on every pass and never sleeps longer than a minute, so it catches up within a minute of a resume. (wallutils' `settimed` can't replace it: on X11 it needs feh, and its fades are a single 50% blend halfway through.)
+
+* **Known gap, more than one monitor:** `bitday-wallpaper` only redraws when the image or blend changes, so after connecting a monitor (or any other screen change) the new screen can stay blank, or the old one wrongly sized, until the next change: up to hours outside fades. Run `systemctl --user restart bitday-wallpaper`. If a second monitor ever becomes a regular thing, have an autorandr postswitch hook do it.
 
 The images aren't in the repo. On a new machine, download `BitDay-1920x1080.zip` from [bitday.me](https://bitday.me/download/#wallpapers) (use the screen's native resolution: scaling the pixel art blurs it), then:
 
 ```sh
-mkdir -p ~/Pictures/walls/bitday ~/.local/share/backgrounds   # the latter before stowing
+mkdir -p ~/Pictures/walls/bitday
 unzip -j BitDay-1920x1080.zip '1920x1080/*' -d ~/Pictures/walls/bitday
 gsettings set org.cinnamon.desktop.background picture-uri "file://$HOME/.local/share/backgrounds/bitday-timed.xml"
 bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their directory
 systemctl --user enable --now bitday-resume-watch.service
-systemctl --user enable bitday-wallpaper.service   # for i3; mkdir -p ~/.config/systemd/user before stowing
 ```
 
-The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.
+The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory. `bitday-wallpaper.service` is enabled with the other [i3 units](#session-services).
 
 ## Rofi Launcher
 
-Rofi replaces Cinnamon's menu. Its theme follows the light/dark switch: **`rofi-launcher`** (`.local/bin/`) reads the dark-mode flag (`org.x.apps.portal color-scheme`) each time it opens. In dark mode it uses `kanagawa-wave`, in light mode rofi's bundled `gruvbox-light`. It also adds Super to rofi's cancel keys, so Super toggles the menu: `Super_L` in Cinnamon, and `Super+d` in i3, where xcape sends that after the Super press (closing on `Super_L` there would close the menu and reopen it). Everything that opens rofi goes through it:
+Rofi is the application launcher and window switcher in both sessions (it replaces Cinnamon's menu). **`rofi-launcher`** (`.local/bin/`) opens it with a theme that follows the light/dark switch, read from `theme-switch`'s mode file each time: `kanagawa-wave` when dark, rofi's bundled `gruvbox-light` when light. It also makes Super close the menu again, so Super toggles it: `Super_L` in Cinnamon, and `Super+d` in i3, where xcape sends that after the Super press (closing on `Super_L` there would close the menu and reopen it at once). Everything that opens rofi goes through it:
 
 | Key / Action | Opens |
 | --- | --- |
-| `Super` (also `Super+D` in i3) | Applications (`-show drun`) |
+| `Super` (also `Super+d` in i3) | Applications (`-show drun`) |
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
 | Panel applet (Debian logo, Cinnamon) | Applications |
 
-* **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers.
+* **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 85% opacity.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
-* **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a panel button that runs `rofi-launcher -show drun`.
-* **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to drun. They use Cinnamon's own commands, so the usual confirmation dialogs still appear. **`rofi-{lock,logout,restart,shutdown}-i3.desktop`** are the i3 versions (`OnlyShowIn=i3;`, so each session lists only its own): `loginctl lock-session` (which xss-lock answers with i3lock), `i3-msg exit`, `systemctl reboot` and `systemctl poweroff`, the last three behind **`rofi-confirm`** (`.local/bin/`), a No/Yes prompt in rofi. `~/.local/bin` isn't on i3's PATH, so they run it through `sh -c` with `$HOME`.
+* **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a Cinnamon panel button that runs `rofi-launcher -show drun`.
+* **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to the application list in Cinnamon, using Cinnamon's own commands and confirmation dialogs. **`rofi-{lock,logout,restart,shutdown}-i3.desktop`** are the i3 versions: `loginctl lock-session` (which xss-lock answers with i3lock), `i3-msg exit`, `systemctl reboot` and `systemctl poweroff`, the last three behind **`rofi-confirm`** (`.local/bin/`), a No/Yes prompt in rofi. `~/.local/bin` isn't on i3's PATH, so they run it through `sh -c` with `$HOME`. `OnlyShowIn=` makes each session list only its own.
 
-Setup on a new machine: `mkdir -p ~/.local/share/applications ~/.local/share/cinnamon/applets` **before** stowing. Otherwise stow links the whole directories, and Cinnamon would install applets and save their settings into the repo. `.stow-local-ignore` can't prevent this: ignoring a file only stops it from being linked, and stow still links the parent directory if it doesn't exist. Then add the applet to the panel through Applets settings, and the keybindings:
+In i3 the keybindings are in the [i3 config](#config). In Cinnamon, add the applet to the panel through Applets settings, and set the keybindings:
 
 ```sh
 kb=/org/cinnamon/desktop/keybindings
@@ -375,19 +452,19 @@ dconf write $kb/custom-list "['custom0', 'custom1', 'custom2']"   # replaces the
 
 ## Clipboard History (clipmenu)
 
-[clipmenu](https://github.com/cdown/clipmenu) (replacing diodon) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
+[clipmenu](https://github.com/cdown/clipmenu) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
 
-* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi-dmenu` (the themed Rofi menu, see [Rofi Launcher](#rofi-launcher)).
-* **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, and there's no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
-* **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
+* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits; this only ever owns CLIPBOARD), `deduplicate 1`, `launcher rofi-dmenu` (the themed rofi menu, see [Rofi Launcher](#rofi-launcher)).
+* **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, with no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
+* **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session, in both Cinnamon and i3. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
 
-clipmenu isn't packaged for Debian. On a new machine, build and install it from source into `~/.local` (the build needs `libx11-dev` and `libxfixes-dev`; it needs `rofi` and `xsel` at run time), stow, then run `systemctl --user enable --now clipmenud.service`. The Ctrl+Alt+V keybinding is set up with the [Rofi ones](#rofi-launcher).
-
-Disable diodon's autostart (or uninstall it) so the two don't fight over the clipboard.
+clipmenu isn't packaged for Debian. On a new machine, build and install it from source into `~/.local` (the build needs `libx11-dev` and `libxfixes-dev`; it needs `rofi` and `xsel` at run time), then run `systemctl --user enable --now clipmenud.service`. If diodon is installed, hide its autostart entry (Startup Applications in Cinnamon) so the two don't fight over the clipboard.
 
 ## My Tmux Cheatsheet
 
 **Prefix:** `C-a` (the default `C-b` is unbound; press `C-a C-a` to send a literal `C-a` through)
+
+Every interactive shell in Alacritty or XTerm runs `exec tmux` from `.bashrc`, unless it's already inside tmux or VS Code. To get a plain shell in the next new terminal, `touch /tmp/.notmux` first (or start it with `NOTMUX=true`).
 
 ### Config Layout & Theming
 
@@ -427,9 +504,10 @@ All bindings are behind the prefix. New splits and floating panes open in the cu
 | --- | --- |
 | `prefix \|` | Split side-by-side (replaces the default `%`). |
 | `prefix -` | Split stacked (replaces the default `"`). |
+| `prefix H` / `J` / `K` / `L` | Move to the pane left / below / above / right (vi keys, with Shift). |
 | `prefix P` | Open a centered 60%×60% native floating pane (tmux 3.8+), with scrollback and normal tmux navigation. |
 
-Copy mode uses **vi keys** (`mode-keys vi`): `prefix [` to enter, then the usual vi motions with `Space` (begin selection), `Enter` (copy and exit), and `q` (quit).
+Copy mode uses **vi keys** (`mode-keys vi`): `prefix [` to enter, then the usual vi motions with `Space` (begin selection), `y` (copy and keep the selection), `Enter` (copy and exit), and `q` (quit).
 
 ### Behaviors
 
@@ -437,97 +515,5 @@ Copy mode uses **vi keys** (`mode-keys vi`): `prefix [` to enter, then the usual
 * **Status bar on top**, with a second status line listing each pane as `index[WxH]` (the active pane is highlighted).
 * **Terminal titles** are set to `pane_title window_name session_name`.
 * **Escape time is 5ms**, so `Esc` in Neovim doesn't lag.
+* **Extended keys** (`extended-keys on`, `extended-keys-format csi-u`), so key combinations such as `Shift+Enter` reach programs inside tmux, and **passthrough** (`allow-passthrough on`), so programs can send escape sequences (images, colours) to the outer terminal.
 * The status bar uses the terminal's default background, so the theme's colors show through.
-
-## My Pi Cheatsheet
-
-[Pi](https://pi.dev) (`@earendil-works/pi-coding-agent`) is the terminal coding agent. Its config lives in `.pi/agent/`:
-
-* **`settings.json`** — model defaults, external editor, packages, and per-extension settings (`piVim`, `rewind`).
-* **`keybindings.json`** — key overrides on top of Pi's defaults.
-
-Both are symlinked into `~/.pi/agent/`. Everything else in that directory (`auth.json`, `sessions/`, `npm/`, `models-store.json`, `trust.json`) is machine-local and stays out of the repo. Pi writes settings in place, so the symlinks survive `/settings`, `Ctrl+S` in `/model`, and `pi install`.
-
-### Setup on a New Machine
-
-```sh
-npm install -g --ignore-scripts @earendil-works/pi-coding-agent
-mkdir -p ~/.pi/agent
-ln -s ~/Code/dotfiles/.pi/agent/settings.json ~/.pi/agent/settings.json
-ln -s ~/Code/dotfiles/.pi/agent/keybindings.json ~/.pi/agent/keybindings.json
-pi          # missing packages from settings.json install on first start; then /login for openai-codex
-```
-
-Terminal prerequisites: tmux needs `extended-keys on` and `extended-keys-format csi-u` (already in `tmux.conf`), and iTerm2 must send the left Option key as **Esc+** (Settings → Profiles → Keys → General), otherwise none of the `alt` bindings below reach Pi.
-
-### Models
-
-Provider is `openai-codex` (ChatGPT subscription OAuth). Startup model is `gpt-6-astra` at thinking level `high`. `Ctrl+P` cycles only through `gpt-6-astra`, `gpt-5.6-sol`, and `gpt-5.6-terra`; edit `enabledModels` or use `/scoped-models` to change the set. The footer shows Codex subscription usage (`pi-openai-codex-usage`); `/codex-usage` gives the full report.
-
-### Packages
-
-| Package | What it adds |
-| --- | --- |
-| `pi-vim` | Modal vim editing in the prompt (see below). |
-| `pi-openai-codex-usage` | Codex usage bars in the footer and `/codex-usage`. |
-| `pi-rewind-hook` | Claude Code-style rewind: file snapshots at every prompt and turn, offered inside `/fork` and `/tree`. |
-
-`pi update --all` updates Pi and every package; `pi list` shows what is installed.
-
-### Keybindings
-
-Overrides in `keybindings.json`; everything else is Pi's default (`/hotkeys` lists them all).
-
-| Keymap | Description |
-| --- | --- |
-| `Ctrl+Q` | Interrupt the agent / abort a running shell command (moved off `Esc` so vim mode owns it). |
-| `Ctrl+Q Ctrl+Q` | With an empty editor: open the session tree. |
-| `Alt+T` | Open the session tree (`/tree`). |
-| `Shift+Alt+F` | Fork from an earlier prompt (`/fork`). |
-| `Alt+R` | Resume picker (`/resume`). |
-| `Alt+N` | New session (`/new`). |
-| `Ctrl+G` | Edit the prompt in the minimal Neovim profile (`env NVIM_MINIMAL=1 nvim`). |
-| `Ctrl+P` / `Shift+Ctrl+P` | Cycle enabled models forward / backward. |
-| `Ctrl+L` | Model picker (`Ctrl+S` there saves the startup default). |
-| `Shift+Tab` | Cycle thinking level; `Ctrl+T` collapses thinking blocks. |
-| `Ctrl+O` | Expand or collapse tool output. |
-| `Ctrl+X` | Copy the last assistant message (or the selected message in `/tree`). |
-| `Ctrl+V` | Paste an image or text from the clipboard; screenshots render inline in iTerm2. |
-| `Alt+Enter` | Queue a follow-up message (delivered when the agent is idle); plain `Enter` while working steers the current turn. |
-| `Alt+Up` | Pull queued messages back into the editor. |
-| `Ctrl+C` | Clear the editor; twice to exit. `Ctrl+D` exits when the editor is empty. |
-
-Editor extras: `@` fuzzy-finds project files, `!cmd` runs a shell command and sends the output to the model, `!!cmd` runs it without sending, `Shift+Enter` inserts a newline.
-
-### Vim Mode (`pi-vim`)
-
-`Esc` or `Ctrl+[` leaves INSERT for NORMAL; the footer shows the mode. Motions (`w`, `f{char}`, `%`, `25gg`), operators with counts (`3dw`, `ci"`, `ya{`), text objects, `v` / `V` visual modes, `.` repeat, and `u` / `Ctrl+R` undo/redo all work. The unnamed register is kept internal (`clipboardMirror: never`), so yanks and deletes never touch the system clipboard; use the terminal's own copy for that.
-
-The ex line talks to Pi:
-
-| Command | Description |
-| --- | --- |
-| `:tree`, `:model opus`, `:{any-slash-command}` | Run the Pi command of that name; the draft prompt is restored afterwards. |
-| `:!git status` / `:!!cmd` | Run in Pi's shell, with / without sending the output to the model. |
-| `:q` / `:q!` | Quit only when the prompt is empty / force quit. |
-
-### Sessions, Tree, and Rewind
-
-Sessions are saved per working directory under `~/.pi/agent/sessions/`. `pi -c` continues the last one, `pi -r` opens the picker, `/name` labels the current one. Every session is a tree: `/tree` jumps to any earlier point and continues from there in the same file, `/fork` starts a new session file from an earlier prompt, `/clone` duplicates the current branch.
-
-In `/tree`: `Ctrl+O` cycles the filter (default → no-tools → user-only → labeled-only → all), `Shift+L` labels a node, `Ctrl+←` / `Ctrl+→` fold and unfold branch segments, `Enter` selects. Leaving a branch offers to summarize it into the new position.
-
-With `pi-rewind-hook`, selecting a node in `/tree` or `/fork` also asks what to do with files:
-
-| Option | Files | Conversation |
-| --- | --- | --- |
-| Conversation only | unchanged | reset to that point |
-| Restore all | restored | reset to that point |
-| Code only | restored | unchanged |
-| Undo last file rewind | back to before the last rewind | unchanged |
-
-Snapshots live in the repo as `refs/pi-rewind/store` and are pruned after 30 days or 2000 snapshots; nodes labeled in `/tree` are never pruned, so label anything worth keeping. It only works inside a git repository.
-
-### Context Files
-
-Pi reads `AGENTS.md` (or `CLAUDE.md`) from `~/.pi/agent/`, every parent directory, and the cwd, concatenated. Project-specific Pi settings go in `.pi/settings.json` in the repo; `/trust` records the trust decision for that folder.
