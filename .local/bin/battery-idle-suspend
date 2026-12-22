@@ -1,0 +1,14 @@
+#!/bin/sh
+# Suspend, but only on battery: run by xautolock (battery-idle-suspend.service)
+# after an hour idle in i3, as Cinnamon suspends after 60 minutes idle on
+# battery and never on AC. Does nothing on a machine without a battery.
+
+battery=0
+for supply in /sys/class/power_supply/*; do
+  case "$(cat "$supply/type" 2>/dev/null)" in
+    Battery) battery=1 ;;
+    Mains) [ "$(cat "$supply/online" 2>/dev/null)" = 1 ] && exit 0 ;;   # on AC
+  esac
+done
+[ "$battery" = 1 ] || exit 0
+exec systemctl suspend

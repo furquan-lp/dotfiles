@@ -1,0 +1,15 @@
+[Unit]
+Description=Suspend after an hour idle on battery (i3)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# -detectsleep: restart the idle count after a resume, instead of counting
+# time asleep as idle. xautolock fires once per idle stretch: idle on AC at
+# the hour mark, then unplugged, suspends only after the next idle hour.
+ExecStart=/usr/bin/xautolock -time 60 -detectsleep -locker %h/.local/bin/battery-idle-suspend
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=i3-session.target
