@@ -187,6 +187,9 @@ esac
 
 # golang (manually installed)
 #export PATH=$PATH:/usr/local/go/bin
+# go: module cache and sources under XDG data, `go install` into ~/.local/bin
+export GOPATH="${XDG_DATA_HOME:-$HOME/.local/share}/go"
+export GOBIN="$HOME/.local/bin"
 
 # cargo/rust
 export CARGO_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/cargo"
