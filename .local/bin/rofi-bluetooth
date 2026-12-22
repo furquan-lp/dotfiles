@@ -107,13 +107,18 @@ def power(path, props, on):
 # --- Interface ----------------------------------------------------------------
 
 def notify(text):
+    """A desktop notification (dunst in i3), over D-Bus as notify-send does
+    (libnotify-bin isn't installed)."""
     print(f"rofi-bluetooth: {text}", file=sys.stderr)
     try:
-        subprocess.run(["notify-send", "-a", "Bluetooth", "-i", "bluetooth",
-                        "Bluetooth", text], check=False)
-    except FileNotFoundError:
+        Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+            "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+            "org.freedesktop.Notifications", "Notify",
+            GLib.Variant("(susssasa{sv}i)",
+                         ("Bluetooth", 0, "bluetooth", "Bluetooth", text, [], {}, -1)),
+            None, Gio.DBusCallFlags.NONE, 2000, None)
+    except GLib.Error:
         pass
-
 
 def row(text, icon):
     return f"{text}\0icon\x1f{icon}\n"

@@ -10,7 +10,8 @@ Create these directories first. Where a directory doesn't exist yet, stow links 
 
 ```sh
 mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/backgrounds \
-  ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart
+  ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
+  ~/.config/dunst
 git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
 cd ~/dotfiles && stow .
 ```
@@ -355,6 +356,21 @@ poweralertd's packaged unit is `WantedBy=graphical-session.target`, so a plain `
 * Firefox's menus and panels get no shadow or blur from picom: they draw their own inside a transparent margin, which picom would otherwise shadow and blur as a box.
 
 **`.config/autostart/picom.desktop`** hides picom's XDG autostart entry (`Hidden=true`). Cinnamon would otherwise start picom too, alongside Muffin, its own compositor.
+
+### Notifications (dunst)
+
+Under i3, notifications come from dunst, which D-Bus starts on the first one (Cinnamon shows its own). **`.config/dunst/dunstrc`** sets the look and behaviour: top-right on the focused monitor, separate boxes with 9px rounded corners (picom rounds their shadows to match), Noto Sans 10, icons on the left, a progress bar for notifications that send a value, and timeouts of 5s (low), 8s (normal) and none for critical. Click runs the notification's default action and closes it, right click closes it, middle click closes all.
+
+Colours and icons follow light/dark: `theme-switch` writes `~/.config/dunst/dunstrc.d/50-theme.conf` from **`kanagawa.conf`** or **`gruvbox-light.conf`** (the frame is the focus border's colour, red when critical) plus its icon theme and the full path of `rofi-dmenu` for the actions menu, then runs `dunstctl reload`. `~/.config/dunst` is a real directory (see [Setup](#setup)), so the generated file stays out of the repo. Flat Remix's large status icons (volume and the like) are white in both of its variants, so those few are faint on the light background; app icons and the Wi-Fi and Bluetooth ones read fine.
+
+| Key | Action |
+| --- | --- |
+| `Super+n` | Close the newest notification |
+| `Super+Ctrl+n` | Close all |
+| ``Super+` `` | Bring back the last closed one (history) |
+| ``Super+Shift+` `` | The newest one's actions (e.g. Open), in rofi |
+
+`rofi-wifi` and `rofi-bluetooth` send theirs over D-Bus directly, as `notify-send` would (`libnotify-bin` isn't installed).
 
 ### Battery
 

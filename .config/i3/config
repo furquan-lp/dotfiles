@@ -54,6 +54,12 @@ bindsym $mod+Shift+t exec --no-startup-id ~/.local/bin/rofi-tray
 # of nm-applet's and blueman's tray menus
 bindsym $mod+Shift+n exec --no-startup-id ~/.local/bin/rofi-wifi
 bindsym $mod+Shift+b exec --no-startup-id ~/.local/bin/rofi-bluetooth
+# Notifications (dunst): close the newest, close all, bring back the last
+# closed, and the newest's actions (e.g. "Open") in rofi
+bindsym $mod+n exec --no-startup-id dunstctl close
+bindsym $mod+Ctrl+n exec --no-startup-id dunstctl close-all
+bindsym $mod+grave exec --no-startup-id dunstctl history-pop
+bindsym $mod+Shift+grave exec --no-startup-id dunstctl context
 
 # --- Hardware keys -----------------------------------------------------------
 
