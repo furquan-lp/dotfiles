@@ -24,8 +24,8 @@ set -euo pipefail
 LIGHT_GTK_THEME="Orchis-Compact"
 DARK_GTK_THEME="Orchis-Dark-Compact"
 # -darkPanel: light icons, but panel/tray icons for the (always dark) panel
-LIGHT_ICON_THEME="Flat-Remix-Black-Light-darkPanel"
-DARK_ICON_THEME="Flat-Remix-Black-Dark"
+LIGHT_ICON_THEME="Flat-Remix-Black-Light"
+DARK_ICON_THEME="Flat-Remix-Grey-Dark"
 # Cinnamon (panel, menus, popups). Orchis' light one keeps the panel dark.
 LIGHT_DESKTOP_THEME="Orchis-Compact"
 DARK_DESKTOP_THEME="Orchis-Dark-Compact"
