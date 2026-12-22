@@ -1,0 +1,30 @@
+#!/bin/bash
+# Start the i3 session's user services, and stop them when i3 exits.
+#
+# Run once from the i3 config (exec, not exec_always). Nothing else reaches
+# graphical-session.target in i3 (cinnamon-session does under Cinnamon), so
+# without this none of the units WantedBy it start. Stopping matters as much:
+# the user's systemd outlives the X session (a tmux server keeps it alive),
+# so i3-only units would otherwise keep running into the next Cinnamon login.
+set -uo pipefail
+
+# Units need the display, and dbus-activated services too
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
+  XDG_CURRENT_DESKTOP XDG_SESSION_TYPE
+systemctl --user start i3-session.target
+
+# Block until i3 really exits. i3 sends a shutdown event with change "exit"
+# or "restart"; an in-place restart keeps the session, so wait again. If the
+# connection just drops (a crash), check that i3 is gone before stopping.
+while :; do
+  event=$(i3-msg -t subscribe '["shutdown"]' 2>/dev/null)
+  if [[ "$event" == *'"restart"'* ]] || { sleep 1; i3-msg -t get_version >/dev/null 2>&1; }; then
+    sleep 1
+    continue
+  fi
+  break
+done
+
+# Stopping graphical-session.target stops i3-session.target (BindsTo) and
+# every unit PartOf it.
+systemctl --user stop graphical-session.target

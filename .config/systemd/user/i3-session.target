@@ -1,0 +1,9 @@
+[Unit]
+Description=i3 session
+Documentation=man:systemd.special(7)
+# Starting this starts graphical-session.target, and with it every unit
+# WantedBy it (clipmenud, theme-switch, ...), as cinnamon-session.target does
+# under Cinnamon. Units only for i3 are WantedBy this target instead.
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target

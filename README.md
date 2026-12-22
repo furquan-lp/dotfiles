@@ -261,6 +261,30 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 *   **nvim-treesitter-context**: Shows the current code context (e.g., function/class) at the top of the window. Defaults to one line per scope level; use `<leader>c` to toggle full multiline context.
 *   **nvim-colorizer.lua**: Highlights color codes (like hex / rgb) with their actual colors in the buffer.
 
+## System Files
+
+`etc/` holds configuration for system paths, laid out as under `/etc`. Stow ignores it (`.stow-local-ignore`): system files are root-owned copies, not links into a home directory.
+
+* **`etc/systemd/logind.conf.d/power-key.conf`** makes the power button suspend instead of powering off (logind's default). Cinnamon handles the button itself, so this only matters in i3.
+* **`etc/X11/xorg.conf.d/50-touchpad.conf`** turns on tap-to-click, tap-and-drag, natural scrolling and disable-while-typing for every X session. Cinnamon sets these at runtime, but libinput's defaults have tapping and natural scrolling off, so without this file they're off in i3. It's named `50-` so it comes after the stock `40-libinput.conf` in `/usr/share/X11/xorg.conf.d/`.
+
+Install them (and again after changing them here):
+
+```sh
+cd ~/dotfiles
+sudo install -Dm644 etc/systemd/logind.conf.d/power-key.conf /etc/systemd/logind.conf.d/power-key.conf
+sudo install -Dm644 etc/X11/xorg.conf.d/50-touchpad.conf /etc/X11/xorg.conf.d/50-touchpad.conf
+```
+
+The touchpad file applies from the next login. Reboot for the power-key file: restarting `systemd-logind` in a running session can end it.
+
+## i3 Session
+
+Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, ...). In i3 nothing does, so:
+
+* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec --no-startup-id ~/.local/bin/i3-session`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. Units only for i3 (`bitday-wallpaper.service`) are `WantedBy=i3-session.target`.
+* It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). That matters: the user's systemd outlives the X session (the tmux server keeps it alive), so i3-only units would otherwise keep running into the next Cinnamon login.
+
 ## Desktop Light/Dark Switching
 
 Cinnamon has a global dark-mode flag, `org.x.apps.portal color-scheme` (Settings → Themes → Settings → Dark mode). Apps read it as the freedesktop portal's `org.freedesktop.appearance color-scheme`, so libadwaita apps and browsers follow it.
@@ -277,7 +301,7 @@ Setup on a new machine: `mkdir -p ~/.config/systemd/user ~/.config/gtk-3.0` **be
 `theme-switch` also handles the terminal side:
 
 * **Alacritty** (`.config/alacritty/`): `alacritty.toml` imports `~/.local/state/theme-switch/alacritty.toml`, a link that `theme-switch` points at `themes/kanagawa.toml` or `themes/gruvbox-light.toml`; Alacritty live-reloads every open window when it changes. The Gruvbox theme is the official alacritty-theme one; Kanagawa is kanagawa.nvim's `kanagawa_wave.toml` with the cursor in `#c8c093`.
-  * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Remove that once Debian's Muffin includes the fix.
+  * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Files opened from Nemo run `alacritty -e nvim` without a shell, so Neovim's `init.lua` does the same. Remove both once Debian's Muffin includes the fix.
 * **tmux**: `tmux.conf` picks its status theme from the mode file at startup (by hour without it), and `theme-switch` re-sources the matching theme file into the default server.
 * **XTerm** still switches by the clock through `uxterm-setcolor` from `.bashrc`, which now only runs under XTerm (`$XTERM_VERSION`).
 
@@ -285,9 +309,13 @@ Setup on a new machine: `mkdir -p ~/.config/systemd/user ~/.config/gtk-3.0` **be
 
 The wallpaper follows the time of day on its own: `.local/share/backgrounds/bitday-timed.xml` is a GNOME timed-slideshow XML, which Cinnamon's `csd-background` plays natively (no timer needed). It cycles BitDay's 12 images on a schedule set for Bangalore's daylight, which varies little over the year: sunrise (Mid Morning) by 06:15, the sun on the horizon (Mid Evening) by 17:45, Early Night by 19:00. The timings that come with BitDay (from [gnome-backgrounds-bitday](https://github.com/ghisvail/gnome-backgrounds-bitday)) suit a European summer instead, with sunset at 20:00. Each image fades into the next over the 10 minutes before its time.
 
-**`bitday-timed-xml`** (`.local/bin/`) generates the XML from the schedule at its top: change the timings there and rerun it, rather than editing the XML (it then makes `csd-background` reload it). It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide it schedules the next redraw a whole slide's duration later rather than at the slide's end, so with one slide per image the wallpaper changed up to hours late, and short fades were almost never drawn. So each image is split into 5-minute slides (a change is at most 5 minutes late), and the fades last 10 minutes so a redraw always lands inside one. The lock screen works out the current image itself, so it was never affected.
+**`.config/bitday/schedule.sh`** holds the schedule and the fade length, shared by both wallpaper scripts. **`bitday-timed-xml`** (`.local/bin/`) generates the XML from it: change the timings there and rerun it, rather than editing the XML (it then makes `csd-background` reload it; restart `bitday-wallpaper.service` in i3). It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide it schedules the next redraw a whole slide's duration later rather than at the slide's end, so with one slide per image the wallpaper changed up to hours late, and short fades were almost never drawn. So each image is split into 5-minute slides (a change is at most 5 minutes late), and the fades last 10 minutes so a redraw always lands inside one. The lock screen works out the current image itself, so it was never affected.
 
 **`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop kept the image from before the suspend for up to 5 minutes. The service runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and then touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to).
+
+**`bitday-wallpaper`** (`.local/bin/`) draws the same schedule in i3, where nothing plays the XML (`csd-background` runs without Cinnamon but never draws). Outside fades it sets the image with `xwallpaper`. During each fade it blends the two images with ImageMagick every 15 seconds and sets the blend, written with fast PNG compression to `$XDG_RUNTIME_DIR` (about 0.17s of CPU per frame, roughly 2 minutes a day). It works out the image from the clock on every pass and never sleeps longer than a minute, so it catches up within a minute of a resume. **`bitday-wallpaper.service`** runs it, `WantedBy=i3-session.target` so it never starts under Cinnamon (see [i3 Session](#i3-session)). wallutils' `settimed` was tried first: on X11 it needs feh, and a transition is only a single 50% blend halfway through.
+
+* **Known gap, more than one monitor:** it only redraws when the image or blend changes, so after connecting a monitor (or any other screen change) the new screen can stay blank or the old one wrongly sized until the next change, up to hours outside fades. Run `systemctl --user restart bitday-wallpaper`; if a second monitor ever becomes a regular thing, have an autorandr postswitch hook do it.
 
 The images aren't in the repo. On a new machine, download `BitDay-1920x1080.zip` from [bitday.me](https://bitday.me/download/#wallpapers) (use the screen's native resolution: scaling the pixel art blurs it), then:
 
@@ -297,6 +325,7 @@ unzip -j BitDay-1920x1080.zip '1920x1080/*' -d ~/Pictures/walls/bitday
 gsettings set org.cinnamon.desktop.background picture-uri "file://$HOME/.local/share/backgrounds/bitday-timed.xml"
 bitday-timed-xml   # if the images aren't in ~/Pictures/walls/bitday, pass their directory
 systemctl --user enable --now bitday-resume-watch.service
+systemctl --user enable bitday-wallpaper.service   # for i3; mkdir -p ~/.config/systemd/user before stowing
 ```
 
 The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rewrites them for the current home directory.

@@ -15,4 +15,5 @@
 \.nvim
 
 ^/docs
+^/etc
 \.config\/vim
