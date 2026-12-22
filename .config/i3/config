@@ -21,13 +21,11 @@ set_from_resource $bar_sep  i3wm.bar_sep  #54546d
 # --- Session -----------------------------------------------------------------
 
 # User services: starts i3-session.target (and graphical-session.target),
-# and stops them when i3 exits. Must come before anything that needs them.
+# and stops them when i3 exits. Then it runs the XDG autostart entries
+# (nm-applet, the polkit agent, redshift, ...) with dex, once snixembed's
+# tray watcher is up. Picom is started by picom.service instead (its entry is
+# hidden in ~/.config/autostart, so Cinnamon doesn't start it either).
 exec --no-startup-id ~/.local/bin/i3-session
-
-# XDG autostart entries (nm-applet, the polkit agent, blueman, redshift, ...).
-# Picom is started by picom.service instead (its entry is hidden in
-# ~/.config/autostart, so Cinnamon doesn't start it either).
-exec --no-startup-id dex --autostart --environment i3
 
 # Lock with i3lock: before suspend (xss-lock holds a delay inhibitor) and when
 # the X screensaver fires after 15 minutes idle; Kanagawa's background.
@@ -46,6 +44,8 @@ bindsym $mod+Return exec alacritty
 bindsym $mod+d exec --no-startup-id ~/.local/bin/rofi-launcher -show drun
 bindsym $mod+space exec --no-startup-id ~/.local/bin/rofi-launcher -show window
 bindsym Ctrl+Mod1+v exec --no-startup-id ~/.local/bin/clipmenu-clip
+# Tray apps' menus (Steam, VLC, OpenSnitch, ...) in rofi, so the tray needs no mouse
+bindsym $mod+Shift+t exec --no-startup-id ~/.local/bin/rofi-tray
 
 # --- Hardware keys -----------------------------------------------------------
 

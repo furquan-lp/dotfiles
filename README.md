@@ -311,7 +311,7 @@ In i3, logind also handles the lid (`HandleLidSwitch=suspend`, its default; Cinn
 i3 is a second X session next to Cinnamon (pick it in LightDM's session menu). Everything in this section runs only in i3. Packages:
 
 ```sh
-sudo apt install i3 dex xss-lock picom xwallpaper imagemagick xsettingsd xdg-desktop-portal-gtk \
+sudo apt install i3 dex snixembed xss-lock picom xwallpaper imagemagick xsettingsd xdg-desktop-portal-gtk \
   mate-polkit xcape xautolock poweralertd brightnessctl playerctl dunst
 ```
 
@@ -321,13 +321,13 @@ sudo apt install i3 dex xss-lock picom xwallpaper imagemagick xsettingsd xdg-des
 
 Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, bitday-resume-watch). In i3 nothing does, so:
 
-* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`.
+* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `snixembed`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`. Once the target is up, `i3-session` runs the XDG autostart entries with `dex`: after the target, so that `snixembed` (see [Rofi Launcher](#rofi-launcher)) is already the tray watcher when tray apps start.
 * It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). The user's systemd outlives the X session (the tmux server keeps it alive), so without this the i3-only units would keep running into the next Cinnamon login.
 
 Enable the i3-only units once:
 
 ```sh
-systemctl --user enable picom.service xsettingsd.service bitday-wallpaper.service battery-idle-suspend.service
+systemctl --user enable picom.service xsettingsd.service snixembed.service bitday-wallpaper.service battery-idle-suspend.service
 systemctl --user add-wants i3-session.target poweralertd.service
 ```
 
@@ -343,7 +343,7 @@ poweralertd's packaged unit is `WantedBy=graphical-session.target`, so a plain `
 * **Colours** follow light/dark: the config reads them from X resources (`set_from_resource`, Kanagawa as the defaults), and `theme-switch` merges **`.config/i3/kanagawa.Xresources`** or **`gruvbox-light.Xresources`** and reloads i3, which takes a few ms and leaves windows alone.
 * **Qt apps** (OpenSnitch) use Qt's GTK3 theme plugin (`qt5-gtk-platformtheme`, `qt6-gtk-platformtheme`), so they match GTK apps: **`.xsessionrc`**, which Debian's Xsession sources at every login, sets `QT_QPA_PLATFORMTHEME=gtk3` in i3 sessions. Under Cinnamon Qt picks the plugin itself; in i3 it doesn't recognise the desktop and falls back to its Fusion style.
 * **Locking:** `xss-lock` runs `i3lock` (Kanagawa background) before suspend, and when the X screensaver fires after 15 minutes idle (`xset s 900`). The screen turns off a minute later (`xset dpms`). The lid and the power button go through logind (see [System Files](#system-files)).
-* **Startup:** `i3-session`, `dex` for XDG autostart entries, key repeat of 500ms delay / 30ms interval (`xset r rate 500 33`, as in Cinnamon), and `xcape`, which turns a tap of Super into `Super+d`. `exec` lines only run at login, not on `$mod+Shift+r`.
+* **Startup:** `i3-session` (which also runs `dex` for XDG autostart entries), key repeat of 500ms delay / 30ms interval (`xset r rate 500 33`, as in Cinnamon), and `xcape`, which turns a tap of Super into `Super+d`. `exec` lines only run at login, not on `$mod+Shift+r`.
 
 ### Compositor (picom)
 
@@ -432,10 +432,12 @@ Rofi is the application launcher and window switcher in both sessions (it replac
 | `Super` (also `Super+d` in i3) | Applications (`-show drun`) |
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
+| `Super+Shift+t` (i3) | Tray apps' menus (`rofi-tray`) |
 | Panel applet (Debian logo, Cinnamon) | Applications |
 
 * **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 85% opacity.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
+* **`rofi-tray`** (`.local/bin/`, Python with GLib's D-Bus) lists every tray app's menu items in one list, `App  ›  Submenu  ›  Item`, plus an `App  ›  Open` entry (a left click), so the tray never needs the mouse: type e.g. "steam exit". It reads the D-Bus tray protocol (StatusNotifierItem, with menus over `com.canonical.dbusmenu`), which apps only use when a watcher is running at their start; in i3 that's **`snixembed.service`**, which also draws their icons in i3bar's tray. Apps that only speak the old XEmbed protocol aren't listed, since their menus exist only inside the app. snixembed doesn't publish its list of items, so `rofi-tray` asks every bus client at the two paths apps use (`/StatusNotifierItem` and `/org/ayatana/NotificationItem/<id>`), all at once, in about 0.3s.
 * **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a Cinnamon panel button that runs `rofi-launcher -show drun`.
 * **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to the application list in Cinnamon, using Cinnamon's own commands and confirmation dialogs. **`rofi-{lock,logout,restart,shutdown}-i3.desktop`** are the i3 versions: `loginctl lock-session` (which xss-lock answers with i3lock), `i3-msg exit`, `systemctl reboot` and `systemctl poweroff`, the last three behind **`rofi-confirm`** (`.local/bin/`), a No/Yes prompt in rofi. `~/.local/bin` isn't on i3's PATH, so they run it through `sh -c` with `$HOME`. `OnlyShowIn=` makes each session list only its own.
 

@@ -13,6 +13,11 @@ dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
   XDG_CURRENT_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORMTHEME
 systemctl --user start i3-session.target
 
+# XDG autostart apps, after the target so snixembed's StatusNotifier watcher
+# is up: tray apps that start before it fall back to XEmbed-only icons, whose
+# menus rofi-tray can't reach
+dex --autostart --environment i3 &
+
 # Block until i3 really exits. i3 sends a shutdown event with change "exit"
 # or "restart"; an in-place restart keeps the session, so wait again. If the
 # connection just drops (a crash), check that i3 is gone before stopping.

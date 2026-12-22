@@ -1,0 +1,21 @@
+[Unit]
+Description=snixembed StatusNotifier watcher and XEmbed tray proxy (i3)
+Documentation=man:snixembed(1)
+# Tray apps (Steam, VLC, OpenSnitch, nm-applet) publish their icon and menu
+# over D-Bus (StatusNotifierItem) only if a watcher is running when they
+# start; otherwise they fall back to plain XEmbed. snixembed is the watcher,
+# and shows their icons in i3bar's tray; rofi-tray reads their menus.
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+# --fork returns once the watcher is registered, so i3-session.target (which
+# orders itself after this) is only reached with it ready; i3-session starts
+# the autostart apps after that.
+Type=forking
+ExecStart=/usr/bin/snixembed --fork
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=i3-session.target
