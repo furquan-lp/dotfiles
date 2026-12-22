@@ -49,6 +49,30 @@ bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl -q -n set 5%-
 
 # --- Windows -----------------------------------------------------------------
 
+# No title bars (tabbed and stacked containers still show titles as tabs). A
+# 1px border in a muted blue marks the focused window, like tmux's active
+# pane; other windows' borders are the Kanagawa background, so they read as a
+# thin gap.
+default_border pixel 1
+# Floating windows: no border, picom's shadow is enough
+default_floating_border none
+# No border at all when a window is alone on its workspace
+hide_edge_borders smart
+
+# Focus moves with the keyboard or a click, not by pointing
+focus_follows_mouse no
+
+# Kanagawa: waveBlue2 (rofi's selection colour) for focus, quiet enough not to
+# draw the eye; the background colour elsewhere. The indicator (the edge where
+# the next window opens) matches the border.
+# class                 border  backgr. text    indicator child_border
+client.focused          #2d4f67 #2d4f67 #dcd7ba #2d4f67   #2d4f67
+client.focused_inactive #2a2a37 #2a2a37 #c8c093 #2a2a37   #1f1f28
+client.unfocused        #1f1f28 #1f1f28 #727169 #1f1f28   #1f1f28
+client.urgent           #e82424 #e82424 #1f1f28 #e82424   #e82424
+client.placeholder      #1f1f28 #1f1f28 #c8c093 #1f1f28   #1f1f28
+client.background       #1f1f28
+
 # Drag floating windows with $mod + left button, resize with the right button
 floating_modifier $mod
 tiling_drag modifier titlebar
