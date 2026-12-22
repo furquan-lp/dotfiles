@@ -46,6 +46,10 @@ bindsym $mod+space exec --no-startup-id ~/.local/bin/rofi-launcher -show window
 bindsym Ctrl+Mod1+v exec --no-startup-id ~/.local/bin/clipmenu-clip
 # Tray apps' menus (Steam, VLC, OpenSnitch, ...) in rofi, so the tray needs no mouse
 bindsym $mod+Shift+t exec --no-startup-id ~/.local/bin/rofi-tray
+# Wi-Fi and Bluetooth menus (rofi-wifi, rofi-bluetooth), in place
+# of nm-applet's and blueman's tray menus
+bindsym $mod+Shift+n exec --no-startup-id ~/.local/bin/rofi-wifi
+bindsym $mod+Shift+b exec --no-startup-id ~/.local/bin/rofi-bluetooth
 
 # --- Hardware keys -----------------------------------------------------------
 
@@ -86,6 +90,11 @@ client.unfocused        $bg      $bg      $muted    $bg       $bg
 client.urgent           $urgent  $urgent  $bg       $urgent   $urgent
 client.placeholder      $bg      $bg      $tab_fg   $bg       $bg
 client.background       $bg
+
+# Settings windows opened from the Wi-Fi and Bluetooth menus float, centred,
+# rather than taking half the screen in a split
+for_window [class="Nm-connection-editor"] floating enable, move position center
+for_window [class="Blueman-manager"] floating enable, move position center
 
 # Drag floating windows with $mod + left button, resize with the right button
 floating_modifier $mod

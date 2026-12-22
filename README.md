@@ -315,7 +315,7 @@ sudo apt install i3 dex snixembed xss-lock picom xwallpaper imagemagick xsetting
   mate-polkit xcape xautolock poweralertd brightnessctl playerctl dunst
 ```
 
-`i3` brings `i3lock`, `i3status` and `dmenu`. `mate-polkit` is the password prompt for admin actions; it, `nm-applet` and the other XDG autostart entries are started by `dex`.
+`i3` brings `i3lock`, `i3status` and `dmenu`. `mate-polkit` is the password prompt for admin actions; it and the other XDG autostart entries are started by `dex`. **`.config/autostart/nm-applet.desktop`** adds `i3` to nm-applet's `NotShowIn`, since `rofi-wifi` replaces it there (Cinnamon doesn't start it either).
 
 ### Session services
 
@@ -433,11 +433,17 @@ Rofi is the application launcher and window switcher in both sessions (it replac
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
 | `Super+Shift+t` (i3) | Tray apps' menus (`rofi-tray`) |
+| `Super+Shift+n` (i3) | Wi-Fi (`rofi-wifi`) |
+| `Super+Shift+b` (i3) | Bluetooth (`rofi-bluetooth`) |
 | Panel applet (Debian logo, Cinnamon) | Applications |
 
 * **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 85% opacity.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
 * **`rofi-tray`** (`.local/bin/`, Python with GLib's D-Bus) lists every tray app's menu items in one list, `App  ›  Submenu  ›  Item`, plus an `App  ›  Open` entry (a left click), so the tray never needs the mouse: type e.g. "steam exit". It reads the D-Bus tray protocol (StatusNotifierItem, with menus over `com.canonical.dbusmenu`), which apps only use when a watcher is running at their start; in i3 that's **`snixembed.service`**, which also draws their icons in i3bar's tray. Apps that only speak the old XEmbed protocol aren't listed, since their menus exist only inside the app. snixembed doesn't publish its list of items, so `rofi-tray` asks every bus client at the two paths apps use (`/StatusNotifierItem` and `/org/ayatana/NotificationItem/<id>`), all at once, in about 0.3s.
+* **`rofi-wifi`** (`.local/bin/`, Python over NetworkManager's libnm): actions on top (disconnect, Wi-Fi off, forget a saved network, and **More settings**, which opens `nm-connection-editor` for hidden networks, enterprise logins and the rest), then networks, the current one first and the rest strongest first, with signal and lock icons and a "saved" tag. Opening it starts a scan, and networks found are added at the bottom of the open menu (rofi can't insert or reorder rows). Picking a saved network connects it; a new secured one asks for its password in a masked rofi prompt, and if it then fails to connect (a mistyped password), its new profile is removed again. Results come as notifications. Its signal handlers are removed with `handler_disconnect`: on an `NM.Device`, `disconnect()` is the method that disconnects the network.
+* **`rofi-bluetooth`** (`.local/bin/`, Python over BlueZ's D-Bus API) lists paired devices, connected first, with their icon, state and battery level; picking one connects or disconnects it. Below them: **Scan for new devices** (devices are added to the open menu as they're found, unnamed ones skipped; picking one pairs, trusts and connects it), **Remove a device**, and power. Turning it on lifts an rfkill soft block first, by writing to `/dev/rfkill` as `rfkill unblock bluetooth` does (logind gives the session's user access). Results and errors come as notifications. The scan menu can't use `-no-custom`: that turns off rofi's reading of input as it arrives.
+  * blueman-applet keeps running as the pairing agent (PIN and confirmation prompts) but without its tray icon: its `StatusIcon` plugin is off. That's stored in dconf, not in this repo; on a new machine run `gsettings set org.blueman.general plugin-list "['!StatusIcon']"`.
+* `nm-connection-editor` and `blueman-manager` open as centred floating windows (i3 `for_window` rules).
 * **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a Cinnamon panel button that runs `rofi-launcher -show drun`.
 * **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to the application list in Cinnamon, using Cinnamon's own commands and confirmation dialogs. **`rofi-{lock,logout,restart,shutdown}-i3.desktop`** are the i3 versions: `loginctl lock-session` (which xss-lock answers with i3lock), `i3-msg exit`, `systemctl reboot` and `systemctl poweroff`, the last three behind **`rofi-confirm`** (`.local/bin/`), a No/Yes prompt in rofi. `~/.local/bin` isn't on i3's PATH, so they run it through `sh -c` with `$HOME`. `OnlyShowIn=` makes each session list only its own.
 
