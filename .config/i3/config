@@ -35,6 +35,10 @@ exec --no-startup-id xset s 900 900
 exec --no-startup-id xset dpms 960 960 960
 # Key repeat as in Cinnamon: 500ms delay, every 30ms
 exec --no-startup-id xset r rate 500 33
+# US layout with Right Alt as AltGr and AltGr+4 typing ₹: everything Cinnamon's
+# second layout, English (India, with rupee) (in+eng), adds to US, so no
+# switching is needed
+exec --no-startup-id setxkbmap -layout us -option lv3:ralt_switch,rupeesign:4
 # Tapping Super alone sends Super+d (rofi), as Cinnamon's Super opens the menu
 exec --no-startup-id xcape -e 'Super_L=Super_L|d'
 
