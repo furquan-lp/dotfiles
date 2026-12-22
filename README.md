@@ -278,12 +278,24 @@ sudo install -Dm644 etc/X11/xorg.conf.d/50-touchpad.conf /etc/X11/xorg.conf.d/50
 
 The touchpad file applies from the next login. Reboot for the power-key file: restarting `systemd-logind` in a running session can end it.
 
+In i3, logind handles the lid as well (`HandleLidSwitch=suspend`, its default; under Cinnamon `csd-power` does). logind ignores the lid for 30 seconds after boot, resume or a display change (`HoldoffTimeoutSec`), so closing it right after a resume does nothing.
+
 ## i3 Session
 
 Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, ...). In i3 nothing does, so:
 
-* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec --no-startup-id ~/.local/bin/i3-session`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. Units only for i3 (`bitday-wallpaper.service`) are `WantedBy=i3-session.target`.
+* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec --no-startup-id ~/.local/bin/i3-session`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. Units only for i3 (`bitday-wallpaper.service`, `picom.service`) are `WantedBy=i3-session.target`.
 * It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). That matters: the user's systemd outlives the X session (the tmux server keeps it alive), so i3-only units would otherwise keep running into the next Cinnamon login.
+
+**`.config/i3/config`** is the stock config with these changes:
+
+* **Keys:** Win is `$mod`. Focus and move use `h j k l` like tmux and Neovim (stock i3 uses `j k l ;`); split-horizontal moves to `$mod+b`, and focus-toggle between tiled and floating to `$mod+t`, since `$mod+space` opens rofi's window list. `$mod+Return` opens Alacritty. Brightness (`brightnessctl`), media (`playerctl`) and volume keys (5% steps) work.
+* **Bar:** hidden until Win is held, like Cinnamon's auto-hiding panel (i3bar can't reveal on hover). The tray is on the primary screen.
+* **Locking:** `xss-lock` runs `i3lock` (Kanagawa background) before suspend and when the X screensaver fires after 15 minutes idle (`xset s 900`); the screen turns off a minute later (`xset dpms`). Lid close and the power button go through logind (see [System Files](#system-files)).
+* **Startup:** `i3-session`, then `dex` for XDG autostart entries (nm-applet, the polkit agent, ...), key repeat as in Cinnamon (`xset r rate 500 33`), and `xcape`, which turns a tap of Super into `Super+d`. These `exec` lines only run at login, not on `$mod+Shift+r`.
+* **picom** runs from **`picom.service`** with **`.config/picom/picom.conf`** (GLX backend and vsync for now: picom 13 won't start without an explicit backend). **`.config/autostart/picom.desktop`** hides its XDG autostart entry, which Cinnamon would otherwise run too, alongside its own compositor.
+
+Setup on a new machine: `mkdir -p ~/.config/autostart` before stowing (Cinnamon writes its startup-app settings there), then `systemctl --user enable bitday-wallpaper.service picom.service`.
 
 ## Desktop Light/Dark Switching
 
@@ -332,19 +344,19 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 ## Rofi Launcher
 
-Rofi replaces Cinnamon's menu. Its theme follows the light/dark switch: **`rofi-launcher`** (`.local/bin/`) reads the dark-mode flag (`org.x.apps.portal color-scheme`) each time it opens. In dark mode it uses `kanagawa-wave`, in light mode rofi's bundled `gruvbox-light`. It also adds Super_L to rofi's cancel keys, so Super toggles the menu. Everything that opens rofi goes through it:
+Rofi replaces Cinnamon's menu. Its theme follows the light/dark switch: **`rofi-launcher`** (`.local/bin/`) reads the dark-mode flag (`org.x.apps.portal color-scheme`) each time it opens. In dark mode it uses `kanagawa-wave`, in light mode rofi's bundled `gruvbox-light`. It also adds Super to rofi's cancel keys, so Super toggles the menu: `Super_L` in Cinnamon, and `Super+d` in i3, where xcape sends that after the Super press (closing on `Super_L` there would close the menu and reopen it). Everything that opens rofi goes through it:
 
 | Key / Action | Opens |
 | --- | --- |
-| `Super` | Applications (`-show drun`) |
+| `Super` (also `Super+D` in i3) | Applications (`-show drun`) |
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
-| Panel applet (Debian logo) | Applications |
+| Panel applet (Debian logo, Cinnamon) | Applications |
 
 * **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
 * **`rofi-menu@syedf`** (`.local/share/cinnamon/applets/`) is a panel button that runs `rofi-launcher -show drun`.
-* **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to drun. They use Cinnamon's own commands, so the usual confirmation dialogs still appear.
+* **`.local/share/applications/rofi-{lock,logout,restart,shutdown}.desktop`** add Lock Screen, Log Out, Restart and Shut Down to drun. They use Cinnamon's own commands, so the usual confirmation dialogs still appear. **`rofi-{lock,logout,restart,shutdown}-i3.desktop`** are the i3 versions (`OnlyShowIn=i3;`, so each session lists only its own): `loginctl lock-session` (which xss-lock answers with i3lock), `i3-msg exit`, `systemctl reboot` and `systemctl poweroff`, the last three behind **`rofi-confirm`** (`.local/bin/`), a No/Yes prompt in rofi. `~/.local/bin` isn't on i3's PATH, so they run it through `sh -c` with `$HOME`.
 
 Setup on a new machine: `mkdir -p ~/.local/share/applications ~/.local/share/cinnamon/applets` **before** stowing. Otherwise stow links the whole directories, and Cinnamon would install applets and save their settings into the repo. `.stow-local-ignore` can't prevent this: ignoring a file only stops it from being linked, and stow still links the parent directory if it doesn't exist. Then add the applet to the panel through Applets settings, and the keybindings:
 
