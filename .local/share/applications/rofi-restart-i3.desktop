@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Restart
+Exec=sh -c "\\$HOME/.local/bin/rofi-confirm 'Restart?' systemctl reboot"
+Icon=system-reboot
+Terminal=false
+StartupNotify=false
+OnlyShowIn=i3;
+Keywords=restart;reboot;

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Ask in rofi before running a command: rofi-confirm PROMPT COMMAND [ARG...]
+# For the i3 session entries (rofi-*-i3.desktop), in place of Cinnamon's
+# confirmation dialogs. Anything but "Yes" (including Escape) cancels.
+prompt="$1"
+shift
+choice=$(printf 'No\nYes\n' | "$(dirname "$0")/rofi-dmenu" -p "$prompt" -no-custom -l 2) || exit 0
+[ "$choice" = Yes ] && exec "$@"

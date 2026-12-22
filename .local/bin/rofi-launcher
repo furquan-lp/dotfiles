@@ -5,5 +5,14 @@ case "$(gsettings get org.x.apps.portal color-scheme)" in
   *)              theme=gruvbox-light ;;
 esac
 
+# Super toggles the menu. In Cinnamon, Super_L opens it, so pressing it again
+# closes it. In i3, xcape turns a tap of Super into Super+d (the i3 binding),
+# which arrives after the Super_L press: closing on Super_L would close the
+# menu and then reopen it, so close on Super+d there instead.
+case "$XDG_CURRENT_DESKTOP" in
+  i3) super=Super+d ;;
+  *)  super=Super_L ;;
+esac
+
 exec rofi -theme "$theme" -theme-str '@import "compact"' -display-drun Apps \
-  -kb-cancel 'Escape,Control+g,Control+bracketleft,Super_L' "$@"
+  -kb-cancel "Escape,Control+g,Control+bracketleft,$super" "$@"

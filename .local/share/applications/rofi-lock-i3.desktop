@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Lock Screen
+Exec=loginctl lock-session
+Icon=system-lock-screen
+Terminal=false
+StartupNotify=false
+OnlyShowIn=i3;
+Keywords=lock;session;

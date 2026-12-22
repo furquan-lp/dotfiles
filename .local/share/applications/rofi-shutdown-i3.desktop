@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Shut Down
+Exec=sh -c "\\$HOME/.local/bin/rofi-confirm 'Shut down?' systemctl poweroff"
+Icon=system-shutdown
+Terminal=false
+StartupNotify=false
+OnlyShowIn=i3;
+Keywords=shutdown;power off;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Log Out
+Exec=sh -c "\\$HOME/.local/bin/rofi-confirm 'Log out?' i3-msg exit"
+Icon=system-log-out
+Terminal=false
+StartupNotify=false
+OnlyShowIn=i3;
+Keywords=logout;sign out;exit;session;
