@@ -30,7 +30,7 @@ ApFlags = getattr(NM, "80211ApFlags")
 ApSec = getattr(NM, "80211ApSecurityFlags")
 ACTIVATE_TIMEOUT_S = 45
 
-client = NM.Client.new(None)
+client = None  # Created in main, so tests can supply a private client.
 loop = GLib.MainLoop()
 
 
@@ -50,19 +50,19 @@ def ssid_of(ap):
 
 
 def security(ap):
-    """None (open), "wpa-psk", "sae" (WPA3 only), or "other" (enterprise,
-    WEP, OWE: left to the connection editor)."""
+    """Pair the menu label with the setting for new personal networks."""
     flags = ap.get_wpa_flags() | ap.get_rsn_flags()
-    if flags & (ApSec.KEY_MGMT_802_1X | ApSec.KEY_MGMT_EAP_SUITE_B_192
-                | ApSec.KEY_MGMT_OWE | ApSec.KEY_MGMT_OWE_TM):
-        return "other"
+    if flags & (ApSec.KEY_MGMT_802_1X | ApSec.KEY_MGMT_EAP_SUITE_B_192):
+        return "Enterprise", "other"
+    if flags & (ApSec.KEY_MGMT_OWE | ApSec.KEY_MGMT_OWE_TM):
+        return "Enhanced Open", "other"
     if flags & ApSec.KEY_MGMT_PSK:
-        return "wpa-psk"
+        return ("WPA2/WPA3" if flags & ApSec.KEY_MGMT_SAE else "WPA-PSK"), "wpa-psk"
     if flags & ApSec.KEY_MGMT_SAE:
-        return "sae"
+        return "WPA3", "sae"
     if ap.get_flags() & ApFlags.PRIVACY:
-        return "other"  # WEP
-    return None
+        return "WEP", "other"
+    return "Open", None
 
 
 def saved_wifi():
@@ -76,23 +76,38 @@ def saved_wifi():
                   .get_timestamp())
 
 
-def saved_for(ssid):
-    for conn in saved_wifi():
+def network_key(ap):
+    """Keep raw SSID bytes and security separate from the display string."""
+    ssid = ap.get_ssid()
+    if not ssid or not ssid.get_size():
+        return None
+    return ssid.get_data(), security(ap)[0]
+
+
+def saved_for(dev, ap, profiles):
+    """Prefer the most recently used compatible profile, including BSSID pins."""
+    ssid = ap.get_ssid().get_data()
+    for conn in profiles:
         raw = conn.get_setting_wireless().get_ssid()
-        if raw and NM.utils_ssid_to_utf8(raw.get_data()) == ssid:
+        if (raw and raw.get_data() == ssid and ap.connection_valid(conn)
+                and dev.connection_valid(conn)):
             return conn
     return None
 
 
 def networks(dev):
-    """{ssid: strongest AP} of the cached scan results (hidden ones skipped)."""
+    """Pick a compatible AP before comparing signal strengths."""
+    profiles = saved_wifi()
     best = {}
     for ap in dev.get_access_points():
-        ssid = ssid_of(ap)
-        if ssid and (ssid not in best
-                     or ap.get_strength() > best[ssid].get_strength()):
-            best[ssid] = ap
-    return best
+        key = network_key(ap)
+        if key is None:
+            continue
+        saved = saved_for(dev, ap, profiles)
+        rank = (saved is not None, ap.get_strength())
+        if key not in best or rank > best[key][0]:
+            best[key] = (rank, ap, saved)
+    return {key: (ap, saved) for key, (_, ap, saved) in best.items()}
 
 
 def run_async(start):
@@ -127,8 +142,11 @@ def set_wifi(enabled):
 
 def wait_activated(active):
     """Wait for an activating connection; return None or a failure reason."""
-    if active.get_state() == NM.ActiveConnectionState.ACTIVATED:
+    state = active.get_state()
+    if state == NM.ActiveConnectionState.ACTIVATED:
         return None
+    if state in (NM.ActiveConnectionState.DEACTIVATING, NM.ActiveConnectionState.DEACTIVATED):
+        return active.get_state_reason()
     result = {}
 
     def changed(_ac, state, reason):
@@ -161,9 +179,29 @@ def reason_text(reason):
     return reason.value_nick.replace("-", " ")
 
 
-def connect(dev, ssid, ap):
-    """Connect to a network, asking for a password if it's new and secured."""
-    saved = saved_for(ssid)
+def delete_profile(conn):
+    """Return an error message on failure, None on confirmed deletion."""
+    def start(done):
+        def cb(obj, res, _data):
+            try:
+                done(obj.delete_finish(res))
+            except GLib.Error as e:
+                done(error=e)
+        conn.delete_async(None, cb, None)
+    deleted, err = run_async(start)
+    if err:
+        return err.message
+    return None if deleted else "NetworkManager did not confirm deletion"
+
+
+def connect(dev, key):
+    """Recheck the selected network after the scan, before using its AP path."""
+    current = networks(dev).get(key)
+    if not current:
+        notify("Network no longer available")
+        return
+    ap, saved = current
+    ssid = ssid_of(ap)
     if saved:
         def start(done):
             def cb(obj, res, _data):
@@ -181,7 +219,7 @@ def connect(dev, ssid, ap):
             notify(f"Couldn't connect to {ssid}: {reason_text(reason)}")
         return
 
-    sec = security(ap)
+    _, sec = security(ap)
     if sec == "other":
         notify(f"{ssid} needs settings this menu doesn't ask for: use More "
                "settings")
@@ -206,16 +244,25 @@ def connect(dev, ssid, ap):
         # NetworkManager fills in the rest (SSID, mode, IP) from the AP
         client.add_and_activate_connection_async(partial, dev, ap.get_path(),
                                                  None, cb, None)
+    existing = {c.get_uuid() for c in client.get_connections()}
     active, err = run_async(start)
-    reason = err.message if err else wait_activated(active)
+    if err:
+        notify(f"Couldn't connect to {ssid}: {err.message}")
+        return
+    # Deactivation can detach the profile before wait_activated returns.
+    conn = active.get_connection()
+    reason = wait_activated(active)
     if reason is None:
         notify(f"Connected to {ssid}")
         return
-    notify(f"Couldn't connect to {ssid}: {reason_text(reason)}")
-    conn = active.get_connection() if active else None
-    if conn:
-        run_async(lambda done: conn.delete_async(
-            None, lambda c, res, _d: done(), None))
+    message = f"Couldn't connect to {ssid}: {reason_text(reason)}"
+    if conn and conn.get_uuid() and conn.get_uuid() not in existing:
+        error = delete_profile(conn)
+        if error:
+            message += f". Couldn't remove the new profile: {error}"
+    elif not conn:
+        message += ". Could not verify profile cleanup"
+    notify(message)
 
 
 def disconnect(dev, ssid):
@@ -264,18 +311,7 @@ def signal_icon(ap):
     s = ap.get_strength()
     level = "100" if s >= 80 else "75" if s >= 55 else "50" if s >= 30 \
         else "25" if s >= 10 else "00"
-    return f"nm-signal-{level}" + ("-secure" if security(ap) else "")
-
-
-def network_label(ssid, ap, active_ssid):
-    tags = [ssid]
-    if ssid == active_ssid:
-        tags.append("connected")
-    elif saved_for(ssid):
-        tags.append("saved")
-    if security(ap) == "other":
-        tags.append("needs More settings")
-    return "  ·  ".join(tags)
+    return f"nm-signal-{level}" + ("-secure" if security(ap)[1] else "")
 
 
 def forget():
@@ -285,12 +321,14 @@ def forget():
     if i is None:
         return
     conn = conns[i]
-    run_async(lambda done: conn.delete_async(
-        None, lambda c, res, _d: done(), None))
-    notify(f"Forgot {conn.get_id().removeprefix('Auto ')}")
+    name = conn.get_id().removeprefix("Auto ")
+    error = delete_profile(conn)
+    notify(f"Couldn't forget {name}: {error}" if error else f"Forgot {name}")
 
 
 def main():
+    global client
+    client = NM.Client.new(None)
     if not client.wireless_hardware_get_enabled():
         notify("Wi-Fi is switched off in hardware (airplane-mode key?)")
         return
@@ -301,6 +339,7 @@ def main():
 
     dev = wifi_device()
     active_ap = dev.get_active_access_point()
+    active_key = network_key(active_ap) if active_ap else None
     active_ssid = ssid_of(active_ap) if active_ap else None
 
     actions = []  # (row, callable)
@@ -317,22 +356,26 @@ def main():
 
     listed = set()
 
-    def add_network(ssid, ap):
-        listed.add(ssid)
-        actions.append((row(network_label(ssid, ap, active_ssid),
-                            signal_icon(ap)),
+    def add_network(key, ap, saved):
+        listed.add(key)
+        ssid = ssid_of(ap)
+        tags = [ssid, key[1]]
+        if key == active_key:
+            tags.append("connected")
+        elif saved:
+            tags.append("saved")
+        elif security(ap)[1] == "other":
+            tags.append("needs More settings")
+        actions.append((row("  ·  ".join(tags), signal_icon(ap)),
                         (lambda: notify(f"Already connected to {ssid}"))
-                        if ssid == active_ssid else
-                        (lambda: connect(dev, ssid, ap))))
+                        if key == active_key else (lambda: connect(dev, key))))
         return actions[-1][0]
 
     cached = networks(dev)
-    order = sorted(cached, key=lambda s: (s != active_ssid,
-                                          -cached[s].get_strength()))
-    for ssid in order:
-        add_network(ssid, cached[ssid])
-    active_row = order.index(active_ssid) + len(actions) - len(order) \
-        if active_ssid in order else None
+    active_row = len(actions) if active_key in cached else None
+    for key in sorted(cached, key=lambda k: (k != active_key,
+                                              -cached[k][0].get_strength())):
+        add_network(key, *cached[key])
 
     # rofi reads rows as they arrive with -async-pre-read 0, but not with
     # -no-custom (-only-match), so typed text that matches nothing comes back
@@ -347,11 +390,11 @@ def main():
     proc.stdin.flush()
 
     def on_ap_added(_dev, ap):
-        ssid = ssid_of(ap)
-        if not ssid or ssid in listed:
+        key = network_key(ap)
+        if key is None or key in listed:
             return
         try:
-            proc.stdin.write(add_network(ssid, ap))
+            proc.stdin.write(add_network(key, ap, saved_for(dev, ap, saved_wifi())))
             proc.stdin.flush()
         except (BrokenPipeError, ValueError):
             pass

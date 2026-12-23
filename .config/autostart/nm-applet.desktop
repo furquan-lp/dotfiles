@@ -1,5 +1,5 @@
-# Override of /etc/xdg/autostart/nm-applet.desktop: not in i3, where rofi-wifi
-# ($mod+Shift+n) replaces it. Only NotShowIn differs (i3 added).
+# i3-nm-applet.service starts the agent without the tray icon in i3.
+# Keep dex from starting a second copy. Only NotShowIn differs from Debian.
 [Desktop Entry]
 Name[af]=NetworkManager-miniprogram
 Name[an]=Miniaplicacion Chestor d'o rete

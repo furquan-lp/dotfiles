@@ -66,38 +66,44 @@ def request(sock, kind, payload=""):
 
 
 def focused_workspace_windows(tree):
-    """(ids of the windows on the focused workspace, id of the focused one)."""
-    def windows(node):
-        children = node.get("nodes", []) + node.get("floating_nodes", [])
-        if not children and node.get("window"):
-            yield node
-        for child in children:
-            yield from windows(child)
-
-    def find_workspaces(node):
-        if node.get("type") == "workspace":
+    """Leaf IDs in i3 focus order, including the last child of a focused parent."""
+    def workspaces(node):
+        if node["type"] == "workspace":
             yield node
         else:
-            for child in node.get("nodes", []):
-                yield from find_workspaces(child)
+            for child in node["nodes"]:
+                yield from workspaces(child)
 
-    for ws in find_workspaces(tree):
-        wins = list(windows(ws))
-        focused = [w["id"] for w in wins if w.get("focused")]
-        if focused:
-            return {w["id"] for w in wins}, focused[0]
-    return set(), None
+    def ordered(node):
+        yield node
+        children = {c["id"]: c for c in node["nodes"] + node["floating_nodes"]}
+        for cid in node["focus"]:
+            if cid in children:
+                yield from ordered(children.pop(cid))
+        for child in children.values():
+            yield from ordered(child)
+
+    for ws in workspaces(tree):
+        nodes = list(ordered(ws))
+        if any(n["focused"] for n in nodes):
+            return [n["id"] for n in nodes if n["window"]]
+    return []
+
+
+def previous_window(tree, history):
+    # The tree remembers focus among siblings. Prefer actual window events
+    # across nested splits, falling back to i3's order after a restart.
+    windows = focused_workspace_windows(tree)
+    if len(windows) < 2:
+        return None
+    others = set(windows[1:])
+    return next((cid for cid in history if cid in others), windows[1])
 
 
 def main():
     events, commands = connect(), connect()
     send(events, SUBSCRIBE, json.dumps(["window", "binding", "shutdown"]))
-    history = []  # container ids, most recent first
-
-    # Start with the currently focused window
-    _, current = focused_workspace_windows(request(commands, GET_TREE))
-    if current:
-        history.append(current)
+    history = focused_workspace_windows(request(commands, GET_TREE))[:HISTORY]
 
     while True:
         kind, is_event, data = receive(events)
@@ -119,10 +125,7 @@ def main():
         elif kind == EVENT_BINDING:
             if data.get("binding", {}).get("command", "").strip() != TRIGGER:
                 continue
-            on_ws, current = focused_workspace_windows(
-                request(commands, GET_TREE))
-            target = next((c for c in history
-                           if c != current and c in on_ws), None)
+            target = previous_window(request(commands, GET_TREE), history)
             if target:
                 request(commands, RUN_COMMAND, f"[con_id={target}] focus")
 

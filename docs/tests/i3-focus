@@ -1,0 +1,86 @@
+#!/usr/bin/python3 -I
+"""Exercise Super+Tab on a private X server without running session startup."""
+import json
+import os
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+if len(sys.argv) == 1:
+    with tempfile.TemporaryDirectory() as home:
+        bindings = (ROOT / ".config/i3/config").read_text().split("bar {")[0]
+        config = Path(home) / "config"
+        config.write_text("\n".join(line for line in bindings.splitlines()
+                                    if not line.startswith("exec ")) + "\n")
+        sp.run(["xvfb-run", "-a", "-n", "192", sys.executable, "-I", __file__, home],
+               check=True, env=dict(HOME=home, PATH=os.environ["PATH"],
+                                    LANG="C.UTF-8", XDG_RUNTIME_DIR=home))
+    sys.exit()
+
+server = int(Path(f"/tmp/.X{os.environ['DISPLAY'][1:]}-lock").read_text())
+if sys.argv[1:] != [os.environ["HOME"]] or Path(f"/proc/{server}/comm").read_text().strip() != "Xvfb":
+    sys.exit("Run on a private X server only")
+
+
+def run(*args):
+    sp.run(args, check=True)
+    time.sleep(.15)
+
+
+def start(*args):
+    process = sp.Popen(args, stderr=sp.DEVNULL)
+    time.sleep(.3)
+    assert process.poll() is None
+    return process
+
+
+def check(name):
+    def walk(node):
+        yield node
+        for child in node["nodes"] + node["floating_nodes"]:
+            yield from walk(child)
+
+    tree = json.loads(sp.check_output(["i3-msg", "-t", "get_tree"]))
+    actual = next(n["name"] for n in walk(tree) if n["focused"])
+    assert name == actual, (name, actual)
+
+
+def tab(name):
+    run("xdotool", "key", "super+Tab")
+    check(name)
+
+
+wm = start("i3", "-c", Path.home() / "config")
+try:
+    start("xmessage", "-name", "a", "test")
+    start("xmessage", "-name", "b", "test")
+    helper = ROOT / ".local/bin/i3-focus-last"
+    daemon = start(helper)
+    tab("a")
+    tab("b")
+    run("xdotool", "key", "super+w", "super+a")
+    tab("a")
+    run("xdotool", "key", "super+shift+space")
+    tab("b")
+    tab("a")
+    run("xdotool", "key", "super+shift+space")
+    start("xmessage", "-name", "c", "test")
+    run("i3-msg", "-q", "move container to workspace 2")
+    check("a")
+    tab("b")
+    run("i3-msg", "-q", "restart")
+    daemon.wait(timeout=3)
+    time.sleep(.5)
+    daemon = start(helper)
+    tab("a")
+    run("i3-msg", "-q", "kill")
+    tab("b")
+    daemon.terminate()
+    daemon.wait(timeout=3)
+    print("Split, tabbed, parent, floating, workspace move, restart and close passed")
+finally:
+    wm.terminate()
+    wm.wait(timeout=3)

@@ -62,3 +62,32 @@ check read brightness up 1 'Cannot read brightness'
 mock_value=101% check ok brightness up 1 'Unknown brightness'
 check ok brightness down 0 'Brightness  20%'
 echo "OSD device errors, volume ceiling, mute states and notification failure passed"
+
+# Two MPRIS players. A delayed update changes the title on the second poll.
+playerctl() {
+  if [[ $1 == -l ]]; then
+    if [[ $failure != none ]]; then printf 'first\nsecond\n'; fi
+    return 0
+  fi
+  [[ $1 == -p && $2 == first ]] || return 1
+  case "$3" in
+    -f)
+      [[ $failure != missing ]] || return 1
+      echo poll >>"$XDG_RUNTIME_DIR/osd-polls.lock"
+      if (( $(wc -l <"$XDG_RUNTIME_DIR/osd-polls.lock") < 3 )); then
+        printf 'Playing\037old\037artist\n'
+      else
+        printf 'Playing\037New | Title\037artist\n'
+      fi ;;
+    status) [[ $failure != gone ]] || return 1; echo Paused ;;
+    next|previous|play-pause) [[ $failure != unsupported && $failure != gone ]] ;;
+    *) return 1 ;;
+  esac
+}
+export -f playerctl
+check none media next 1 'No player'
+check delayed media next 0 'New | Title  ·  artist'
+check unsupported media previous 1 'Previous track unavailable'
+check gone media play-pause 1 'Player unavailable'
+check missing media play-pause 0 'Paused'
+echo "Media player selection, errors, delayed updates and missing metadata passed"

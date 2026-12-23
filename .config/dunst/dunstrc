@@ -68,5 +68,6 @@
 [osd]
     appname = osd
     format = "<b>%s</b>"
+    word_wrap = false
     timeout = 1500ms
     history_ignore = yes

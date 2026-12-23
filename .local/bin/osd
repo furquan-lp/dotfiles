@@ -123,17 +123,53 @@ brightness() {
   show brightness "󰃠  Brightness  $p%" "$p"
 }
 
+media_info() {
+  # One metadata snapshot from the same MPRIS instance that received the key.
+  playerctl -p "$1" -f $'{{status}}\x1f{{title}}\x1f{{artist}}' metadata 2>/dev/null ||
+    playerctl -p "$1" status 2>/dev/null
+}
+
 media() {
-  playerctl "$1" 2>/dev/null || { show media "󰝛  No player"; return; }
-  sleep 0.15   # let the player report the new track or state
-  local status title artist glyph
-  status=$(playerctl status 2>/dev/null)
-  title=$(playerctl metadata title 2>/dev/null)
-  artist=$(playerctl metadata artist 2>/dev/null)
+  local players player before info delay status title artist glyph action
+  case "$1" in
+    play-pause) action="Play/pause" ;;
+    next) action="Next track" ;;
+    previous) action="Previous track" ;;
+    *) return 2 ;;
+  esac
+  serialize media
+  players=$(LC_ALL=C playerctl -l 2>/dev/null) || fail media "Cannot list players"
+  player=${players%%$'\n'*}
+  if [[ -z $player || $player == "No players found" ]]; then
+    fail media "󰝛  No player"
+  fi
+  before=$(media_info "$player")
+  if ! playerctl -p "$player" "$1" 2>/dev/null; then
+    if playerctl -p "$player" status >/dev/null 2>&1; then
+      fail media "$action unavailable"
+    fi
+    fail media "Player unavailable"
+  fi
+
+  # Players can publish the updated status or track after the command returns.
+  for delay in 0.04 0.08 0.16; do
+    sleep "$delay"
+    info=$(media_info "$player") || continue
+    [[ -n $info && $info != "$before" ]] && break
+  done
+  [[ -n $info ]] || fail media "Player status unavailable"
+  if [[ $info == "$before" && $1 != play-pause ]]; then
+    show media "$action"
+    return
+  fi
+  info=${info//$'\n'/ }
+  info=${info//$'\r'/ }
+  IFS=$'\x1f' read -r status title artist <<<"$info"
   case "$status" in
     Playing) glyph=󰐊 ;;
     Paused) glyph=󰏤 ;;
-    *) glyph=󰓛 ;;
+    Stopped) glyph=󰓛 ;;
+    *) fail media "Player status unavailable" ;;
   esac
   show media "$glyph  ${title:-$status}${artist:+  ·  $artist}"
 }
