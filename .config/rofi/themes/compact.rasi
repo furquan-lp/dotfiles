@@ -6,8 +6,8 @@
 }
 
 window {
-    /* Fall back to the bundled Gruvbox Light background at 85% opacity. */
-    background-color: var(panel-background, #fbf1c7d9);
+    /* Fall back to the bundled Gruvbox Light background at 75% opacity. */
+    background-color: var(panel-background, #fbf1c7bf);
     width: 700px;
     border: 1px;
     border-radius: 12px;

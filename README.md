@@ -348,11 +348,12 @@ poweralertd's packaged unit is `WantedBy=graphical-session.target`, so a plain `
 
 ### Compositor (picom)
 
-**`picom.service`** runs picom with **`.config/picom/picom.conf`**: the GLX backend (picom 13 won't start without one set) with vsync, soft shadows, quick fades, and a frosted blur behind translucent windows such as rofi's 85% panel. Opaque windows look the same with or without blur. Rules adjust some windows:
+**`picom.service`** runs picom with **`.config/picom/picom.conf`**: the GLX backend (picom 13 won't start without one set) with vsync, soft shadows, quick fades, and a frosted blur behind translucent windows such as rofi's 75% panel. Opaque windows look the same with or without blur. Rules adjust some windows:
 
 * No shadow on i3bar, fullscreen windows, windows hidden in tabbed or stacked containers, and GTK apps with client-side decorations (they draw their own).
 * Menus and tooltips don't fade in, since picom fades every window otherwise; instant menus feel snappier. Menus aren't blurred either (they're opaque).
 * GTK menus are rounded by picom at Orchis' 9px. i3 doesn't support `_GTK_FRAME_EXTENTS`, so GTK draws its menus without the transparent margin it uses under Cinnamon, and the theme's rounded corners come out black.
+* rofi's window is rounded by picom at 12px, the radius its theme draws (`compact.rasi`), so the blur behind it and its shadow follow the curve; otherwise each corner shows a square of blurred background.
 * Firefox's menus and panels get no shadow or blur from picom: they draw their own inside a transparent margin, which picom would otherwise shadow and blur as a box.
 
 **`.config/autostart/picom.desktop`** hides picom's XDG autostart entry (`Hidden=true`). Cinnamon would otherwise start picom too, alongside Muffin, its own compositor.
@@ -453,7 +454,7 @@ Rofi is the application launcher and window switcher in both sessions (it replac
 | `Super+Shift+b` (i3) | Bluetooth (`rofi-bluetooth`) |
 | Panel applet (Debian logo, Cinnamon) | Applications |
 
-* **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 85% opacity.
+* **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 75% opacity.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
 * **`rofi-tray`** (`.local/bin/`, Python with GLib's D-Bus) lists every tray app's menu items in one list, `App  ›  Submenu  ›  Item`, plus an `App  ›  Open` entry (a left click), so the tray never needs the mouse: type e.g. "steam exit". It reads the D-Bus tray protocol (StatusNotifierItem, with menus over `com.canonical.dbusmenu`), which apps only use when a watcher is running at their start; in i3 that's **`snixembed.service`**, which also draws their icons in i3bar's tray. Apps that only speak the old XEmbed protocol aren't listed, since their menus exist only inside the app. snixembed doesn't publish its list of items, so `rofi-tray` asks every bus client at the two paths apps use (`/StatusNotifierItem` and `/org/ayatana/NotificationItem/<id>`), all at once, in about 0.3s.
 * **`rofi-wifi`** (`.local/bin/`, Python over NetworkManager's libnm): actions on top (disconnect, Wi-Fi off, forget a saved network, and **More settings**, which opens `nm-connection-editor` for hidden networks, enterprise logins and the rest), then networks, the current one first and the rest strongest first, with signal and lock icons and a "saved" tag. Opening it starts a scan, and networks found are added at the bottom of the open menu (rofi can't insert or reorder rows). Picking a saved network connects it; a new secured one asks for its password in a masked rofi prompt, and if it then fails to connect (a mistyped password), its new profile is removed again. Results come as notifications. Its signal handlers are removed with `handler_disconnect`: on an `NM.Device`, `disconnect()` is the method that disconnects the network.
