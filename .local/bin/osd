@@ -130,7 +130,7 @@ media_info() {
 }
 
 media() {
-  local players player before info delay status title artist glyph action
+  local players player before info delay status title artist glyph action changed=false
   case "$1" in
     play-pause) action="Play/pause" ;;
     next) action="Next track" ;;
@@ -155,10 +155,16 @@ media() {
   for delay in 0.04 0.08 0.16; do
     sleep "$delay"
     info=$(media_info "$player") || continue
-    [[ -n $info && $info != "$before" ]] && break
+    [[ -n $info && $info != "$before" ]] || continue
+    # A title or artist update can arrive before the playback state changes.
+    if [[ $1 == play-pause ]]; then
+      [[ -n $before && ${info%%$'\x1f'*} != "${before%%$'\x1f'*}" ]] || continue
+    fi
+    changed=true
+    break
   done
   [[ -n $info ]] || fail media "Player status unavailable"
-  if [[ $info == "$before" && $1 != play-pause ]]; then
+  if [[ $changed == false ]]; then
     show media "$action"
     return
   fi

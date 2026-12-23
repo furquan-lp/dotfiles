@@ -379,7 +379,7 @@ D-Bus starts dunst on demand. [`dunstrc`](.config/dunst/dunstrc) displays up to 
 
 * **Audio.** `pactl` adjusts the default output in five-percentage-point steps, scaling channels together and limiting the loudest to 100%. Raising volume also unmutes. Speaker and microphone mute keys toggle the default output and input independently.
 * **Brightness.** `brightnessctl` changes the backlight by 5% per press and keeps the minimum above zero.
-* **Media.** Both Play and Pause toggle playback. Next and Previous skip tracks. `playerctl` uses the first listed player for the action and metadata. If a track change is slow, the popup shows the action or playback state.
+* **Media.** Both Play and Pause toggle playback. Next and Previous skip tracks. `playerctl` uses the first listed player for the action and metadata. If the player hasn’t confirmed a playback state change after three checks, the popup says **Play/pause**. An unchanged track shows **Next track** or **Previous track**.
 
 ### Battery
 
