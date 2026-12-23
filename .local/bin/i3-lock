@@ -16,7 +16,12 @@ while :; do
     sleep 0.05
   fi
 
-  i3lock --nofork --color=1f1f28 &
+  # Show the wallpaper as it is now (i3lock can't follow later changes). The
+  # color shows if there's no image, and around it on larger screens.
+  image=${XDG_RUNTIME_DIR:-/tmp}/bitday-wallpaper-current
+  args=(--nofork --color=1f1f28)
+  if [[ -r $image ]]; then args+=(--image="$image"); fi
+  i3lock "${args[@]}" &
   locker=$!
   # i3lock closes its inherited fd once it has the grabs. Keeping another
   # copy open here would delay suspend until logind's inhibitor timeout.

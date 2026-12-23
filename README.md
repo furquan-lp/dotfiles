@@ -355,6 +355,8 @@ At login, `i3-session` starts [`i3-lock@.service`](.config/systemd/user/i3-lock@
 
 [`i3-lock`](.local/bin/i3-lock) dismisses the user’s Rofi menus on the current display, passes the sleep inhibitor to `i3lock` and retries locker failures. The inhibitor has a timeout. A persistent keyboard or pointer grab can still delay locking beyond that timeout.
 
+The lock screen shows the [BitDay](#wallpaper-bitday) image that was on screen when it locked and keeps it until unlock. `i3lock` doesn’t scale images, so a larger display shows a plain color around it. Without a wallpaper image, the whole screen is that color.
+
 ### Compositor (picom)
 
 [`picom.conf`](.config/picom/picom.conf) enables GLX, vsync, shadows, fades and blur behind translucent windows. Rofi uses 12 px corners, dunst and GTK menus use 9 px. Menus and tooltips appear immediately. Picom skips shadows on the bar, fullscreen and hidden windows, and windows with GTK client-side decorations. Firefox popups keep their own styling.
