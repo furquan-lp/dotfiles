@@ -95,8 +95,8 @@ focus_follows_mouse no
 # indicator (the edge where the next window opens) matches the border.
 # class                 border   backgr.  text      indicator child_border
 client.focused          $focus   $focus   $focus_fg $focus    $focus
-client.focused_inactive $tab_bg  $tab_bg  $tab_fg   $tab_bg   $bg
-client.unfocused        $bg      $bg      $muted    $bg       $bg
+client.focused_inactive $tab_bg  $tab_bg  $tab_fg   $tab_bg   $bar_bg
+client.unfocused        $bg      $bg      $muted    $bg       $bar_bg
 client.urgent           $urgent  $urgent  $bg       $urgent   $urgent
 client.placeholder      $bg      $bg      $tab_fg   $bg       $bg
 client.background       $bg
