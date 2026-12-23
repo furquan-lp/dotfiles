@@ -1,18 +1,10 @@
 #!/bin/bash
-# Start the i3 session's user services, and stop them when i3 exits.
-#
-# Run once from the i3 config (exec, not exec_always). Nothing else reaches
-# graphical-session.target in i3 (cinnamon-session does under Cinnamon), so
-# without this none of the units WantedBy it start. Stopping matters as much:
-# the user's systemd outlives the X session (a tmux server keeps it alive),
-# so i3-only units would otherwise keep running into the next Cinnamon login.
+# Run once from i3's config. The user manager can outlive the X session.
 set -uo pipefail
 
-# Units need the display, and dbus-activated services too
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
   XDG_CURRENT_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORMTHEME
-# The user manager can outlive this login. Give xss-lock the session ID
-# explicitly without changing XDG_SESSION_ID for unrelated user services.
+# Give xss-lock this login's ID without changing the shared environment.
 session=${XDG_SESSION_ID:-$(loginctl show-session self -p Id --value)}
 if [[ -z $session ]] || ! systemctl --user start "i3-lock@$session.service"; then
   # Keep locking in the X session even if the user manager is unavailable.
@@ -21,14 +13,11 @@ if [[ -z $session ]] || ! systemctl --user start "i3-lock@$session.service"; the
 fi
 systemctl --user start i3-session.target
 
-# XDG autostart apps, after the target so snixembed's StatusNotifier watcher
-# is up: tray apps that start before it fall back to XEmbed-only icons, whose
-# menus rofi-tray can't reach
+# Wait for snixembed before launching tray apps so rofi-tray can see them.
 dex --autostart --environment i3 &
 
-# Block until i3 really exits. i3 sends a shutdown event with change "exit"
-# or "restart"; an in-place restart keeps the session, so wait again. If the
-# connection just drops (a crash), check that i3 is gone before stopping.
+# Wait across in-place restarts. A lost connection can also mean a crash,
+# so check whether i3 is still there before tearing down its services.
 while :; do
   event=$(i3-msg -t subscribe '["shutdown"]' 2>/dev/null)
   if [[ "$event" == *'"restart"'* ]] || { sleep 1; i3-msg -t get_version >/dev/null 2>&1; }; then
@@ -38,6 +27,7 @@ while :; do
   break
 done
 
-# Stopping graphical-session.target stops i3-session.target (BindsTo) and
-# every unit PartOf it.
-systemctl --user stop graphical-session.target
+# Other desktops may still need graphical-session.target. Stop just our
+# i3-session.target and let systemd release the shared target when the
+# last graphical session exits.
+systemctl --user stop i3-session.target

@@ -1,0 +1,88 @@
+#!/usr/bin/python3 -I
+"""Test desktop lifetimes with temporary, uniquely named targets and inert services."""
+import os
+from pathlib import Path
+import subprocess as sp
+import time
+import uuid
+
+root = Path(__file__).resolve().parents[2]
+units = root / ".config/systemd/user"
+vendor = Path("/usr/lib/systemd/user")
+runtime = Path(os.environ["XDG_RUNTIME_DIR"]) / "systemd/user"
+prefix = "test-i3-" + uuid.uuid4().hex + "-"
+files = []
+graphical = "graphical-session.target"
+i3 = "i3-session.target"
+other = "cinnamon-session.target"
+alert = "poweralertd.service"
+shared = "shared.service"
+local = "local.service"
+
+
+def ctl(action, *names, check=True):
+    return sp.run(["systemctl", "--user", action, *(prefix + n for n in names)],
+                  check=check, capture_output=True, text=True).stdout.splitlines()
+
+
+def write(name, body):
+    path = runtime / (prefix + name)
+    with path.open("x") as f:
+        files.append(path)
+        f.write("[Unit]\n" + body)
+
+
+def expect(*active):
+    names = (i3, other, graphical, shared, local, alert)
+    for _ in range(40):
+        states = ctl("is-active", *names, check=False)
+        if states == ["active" if n in active else "inactive" for n in names]:
+            return
+        time.sleep(.05)
+    raise AssertionError(dict(zip(names, states)))
+
+
+# Copy only the relationships under test. Never load real ExecStart commands.
+script = (root / ".local/bin/i3-session").read_text()
+assert script.rstrip().endswith("systemctl --user stop i3-session.target")
+for unit in units.glob("*.service"):
+    body = unit.read_text()
+    if "WantedBy=i3-session.target" in body or unit.name == "i3-lock@.service":
+        assert "PartOf=i3-session.target" in body, unit
+target = (units / i3).read_text().splitlines()
+assert "Wants=" + graphical in target and "PropagatesStopTo=" + alert in target
+assert "BindsTo=" + graphical not in target
+assert "StopWhenUnneeded=yes" in (vendor / graphical).read_text()
+assert "PropagatesStopTo=" + graphical in (vendor / other).read_text()
+assert "Requires=" + graphical in (vendor / alert).read_text()
+runtime.mkdir(parents=True, exist_ok=True)
+stub = "\n[Service]\nType=oneshot\nExecStart=/usr/bin/true\nRemainAfterExit=yes\n"
+try:
+    write(graphical, f"StopWhenUnneeded=yes\nWants={prefix}{shared}\n")
+    write(other, f"Wants={prefix}{graphical}\nPropagatesStopTo={prefix}{graphical}\n")
+    write(i3, f"Wants={prefix}{graphical} {prefix}{local} {prefix}{alert}\n"
+              f"PropagatesStopTo={prefix}{alert}\n")
+    write(local, f"PartOf={prefix}{i3}" + stub)
+    write(shared, f"PartOf={prefix}{graphical}" + stub)
+    write(alert, f"PartOf={prefix}{graphical}\nRequires={prefix}{graphical}" + stub)
+    ctl("daemon-reload")
+    ctl("start", i3)
+    expect(i3, graphical, shared, local, alert)
+    ctl("stop", i3)
+    expect()
+    ctl("start", other)
+    expect(other, graphical, shared)
+    ctl("start", i3)
+    ctl("stop", i3)
+    expect(other, graphical, shared)
+    ctl("start", i3)
+    ctl("stop", other)
+    expect(i3, local)
+    ctl("stop", i3)
+    expect()
+    print("Sequential logout, shared target lifetime and both logout orders passed")
+finally:
+    ctl("stop", i3, other, check=False)
+    for path in files:
+        path.unlink()
+    ctl("daemon-reload")

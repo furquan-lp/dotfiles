@@ -1,6 +1,6 @@
 [Unit]
 Description=XSETTINGS daemon for GTK apps (i3)
-PartOf=graphical-session.target
+PartOf=i3-session.target
 # theme-switch writes the config it serves
 After=graphical-session.target theme-switch.service
 

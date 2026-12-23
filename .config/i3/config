@@ -21,8 +21,8 @@ set_from_resource $bar_sep  i3wm.bar_sep  #54546d
 # --- Session -----------------------------------------------------------------
 
 # User services: starts i3-session.target (and graphical-session.target),
-# and stops them when i3 exits. Then it runs the XDG autostart entries
-# (nm-applet, the polkit agent, redshift, ...) with dex, once snixembed's
+# and stops the i3-only units on exit. Runs the XDG autostart entries
+# (the polkit agent, redshift, ...) with dex, once snixembed's
 # tray watcher is up. Picom is started by picom.service instead (its entry is
 # hidden in ~/.config/autostart, so Cinnamon doesn't start it either).
 exec --no-startup-id ~/.local/bin/i3-session

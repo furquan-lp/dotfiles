@@ -1,0 +1,107 @@
+#!/usr/bin/python3 -IB
+"""Exercise tray discovery and dispatch on a private bus, with no GUI."""
+import contextlib
+import io
+import os
+from pathlib import Path
+import runpy
+import subprocess as sp
+import sys
+import threading
+import time
+
+import dbus
+import dbus.service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+if sys.argv[1:] != ["private"] or not os.getenv("I3_TEST_TRAY"):
+    sp.run(["dbus-run-session", "--", sys.executable, "-IB", __file__, "private"],
+           check=True, timeout=6, env=dict(os.environ, I3_TEST_TRAY="1"))
+    sys.exit()
+
+DBusGMainLoop(set_as_default=True)
+tray = runpy.run_path(str(Path(__file__).resolve().parents[2] / ".local/bin/rofi-tray"))
+props = "org.freedesktop.DBus.Properties"
+item = tray["ITEM_IFACE"]
+menu = tray["MENU_IFACE"]
+actions = []
+registered = []
+
+
+class Watcher(dbus.service.Object):
+    @dbus.service.method(props, in_signature="ss", out_signature="v")
+    def Get(self, iface, key):
+        return dbus.Array(registered, signature="s")
+
+
+class Client(dbus.service.Object):
+    def __init__(self, title):
+        self.title = title
+        self.bus = dbus.SessionBus(private=True)
+        self.bus.set_exit_on_disconnect(False)
+        super().__init__(self.bus, "/StatusNotifierItem")
+
+    @dbus.service.method(props, in_signature="ss", out_signature="v",
+                         async_callbacks=("reply", "error"))
+    def Get(self, iface, key, reply, error):
+        if self.title == "Silent" and key != "Id":
+            return
+        reply({"Id": self.title, "Title": self.title, "IconName": "app",
+               "Menu": dbus.ObjectPath("/Menu")}[key])
+
+    @dbus.service.method(item, in_signature="ii", out_signature="")
+    def SecondaryActivate(self, x, y):
+        actions.append("open")
+
+
+class Menu(dbus.service.Object):
+    @dbus.service.method(menu, in_signature="i", out_signature="b",
+                         async_callbacks=("reply", "error"))
+    def AboutToShow(self, ident, reply, error):
+        if ident == 0:
+            reply(False)  # Child submenus never answer.
+
+    @dbus.service.method(menu, in_signature="iias", out_signature="u(ia{sv}av)")
+    def GetLayout(self, parent, depth, props):
+        def node(i, fields):
+            return dbus.Struct((i, dbus.Dictionary(fields, signature="sv"),
+                                dbus.Array([], signature="v")),
+                               signature="ia{sv}av", variant_level=1)
+        children = [node(i, {"children-display": "submenu"}) for i in range(4, 9)]
+        children.append(node(12, {"label": "_Play"}))
+        return 1, (0, {}, children)
+
+    @dbus.service.method(menu, in_signature="isvu", out_signature="")
+    def Event(self, ident, event, data, timestamp):
+        actions.append((ident, event))
+
+
+watcher = Watcher(dbus.service.BusName(tray["WATCHER"][0], bus=dbus.SessionBus()),
+                  tray["WATCHER"][1])
+silent = Client("Silent")
+good = Client("Good")
+good_name = dbus.service.BusName("org.example.TestTray", bus=good.bus)
+layout = Menu(good.bus, "/Menu")
+loop = GLib.MainLoop()
+threading.Thread(target=loop.run, daemon=True).start()
+for mode in ("scan", "registered"):
+    start = time.monotonic()
+    rows = list(tray["entries"]())
+    elapsed = time.monotonic() - start
+    print(f"{mode}: {elapsed:.2f}s", flush=True)
+    assert elapsed < 1.6 and rows, rows
+    choices = {text: action for text, _, action in rows}
+    assert "Good  ›  Play" in choices, rows
+    play = choices["Good  ›  Play"]
+    tray["run"](play)
+    tray["run"](choices["Good  ›  Open"])
+    assert play[1] == good.bus.get_unique_name()
+    registered.extend([silent.bus.get_unique_name(), good_name.get_name()])
+assert actions == [(12, "clicked"), "open"] * 2, actions
+good.bus.close()
+with contextlib.redirect_stderr(io.StringIO()) as errors:
+    tray["run"](play)
+assert "action failed" in errors.getvalue()
+loop.quit()
+print("Slow clients, unresponsive submenus, dispatch and disappearing app passed")

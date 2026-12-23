@@ -1,6 +1,6 @@
 [Unit]
 Description=picom X compositor (i3)
-PartOf=graphical-session.target
+PartOf=i3-session.target
 After=graphical-session.target
 
 [Service]

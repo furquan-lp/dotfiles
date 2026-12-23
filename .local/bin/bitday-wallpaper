@@ -61,6 +61,11 @@ plan() {
   ((wait <= 60)) || wait=60
 }
 
+# Wake early on RandR changes. Keep one watcher across frames and let
+# systemd restart us if its X connection is lost.
+exec 3< <(stdbuf -oL xev -root -event randr -1)
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null || true' EXIT
 shown=""
 while :; do
   plan
@@ -78,5 +83,12 @@ while :; do
     fi
     shown=$show
   fi
-  sleep "$wait"
+  if read -r -t "$wait" -u 3; then
+    # A single modeset sends a burst of screen, output and CRTC events.
+    while read -r -t 0.15 -u 3; do :; done
+    shown=""
+  elif (( $? == 1 )); then
+    echo "bitday-wallpaper: RandR watcher exited" >&2
+    exit 1
+  fi
 done

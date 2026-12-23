@@ -9,10 +9,11 @@ Clone the repo to `~/dotfiles` and link it into the home directory with GNU Stow
 Create these directories first. Where a directory doesn't exist yet, stow links the whole directory instead of the files in it, and anything that later writes there (`systemctl enable`, Cinnamon's applets and startup settings, GTK's bookmarks, `go install`, clipmenu's install) would write into the repo. Ignoring files in `.stow-local-ignore` can't prevent this: stow still links a parent directory that doesn't exist.
 
 ```sh
+sudo apt install git stow
 mkdir -p ~/.local/bin ~/.local/lib ~/.local/share/applications ~/.local/share/backgrounds \
   ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
   ~/.config/dunst
-git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
+git clone --branch i3 git@github.com:furquan-lp/dotfiles.git ~/dotfiles
 cd ~/dotfiles && stow .
 ```
 
@@ -291,7 +292,7 @@ Current-line git blame annotations are enabled by default (1s delay, end of line
 
 * **`etc/systemd/logind.conf.d/power-key.conf`** makes the power button suspend instead of powering off (logind's default). Cinnamon handles the button itself, so this only matters in i3.
 * **`etc/X11/xorg.conf.d/50-touchpad.conf`** turns on tap-to-click, tap-and-drag, natural scrolling and disable-while-typing for every X session. Cinnamon sets these itself, but libinput's defaults have tapping and natural scrolling off, so without this file they're off in i3. The `50-` prefix makes it load after the stock `/usr/share/X11/xorg.conf.d/40-libinput.conf`.
-* **`etc/UPower/UPower.conf.d/60-battery-low.conf`** sets UPower's low-battery level to 10% (UPower's default is 20%), the level poweralertd warns at in i3. Critical (5%) and the critical action at 2% (hibernate, or power off) keep UPower's defaults.
+* **`etc/UPower/UPower.conf.d/60-battery-low.conf`** sets UPower's low-battery level to 10% (UPower's default is 20%), the level poweralertd warns at in i3. Critical (5%) and the action threshold (2%) keep their defaults. Check the effective action with `upower -d`. This laptop reports `PowerOff` at the action threshold, so save work before then.
 
 Install them, and again after changing them here:
 
@@ -309,31 +310,42 @@ In i3, logind also handles the lid (`HandleLidSwitch=suspend`, its default; Cinn
 
 ## i3 Session
 
-i3 is a second X session next to Cinnamon (pick it in LightDM's session menu). Everything in this section runs only in i3. Packages:
+This setup adds an i3 X11 session alongside Cinnamon on Debian testing. It assumes a working Cinnamon desktop, LightDM, a systemd user session, and either PipeWire with `pipewire-pulse` or PulseAudio. Select i3 in LightDM after setting up the services, themes, wallpaper and clipboard.
 
 ```sh
-sudo apt install i3 dex snixembed xss-lock picom xwallpaper imagemagick xsettingsd xdg-desktop-portal-gtk \
-  mate-polkit xcape xautolock poweralertd brightnessctl playerctl dunst pulseaudio-utils util-linux \
-  network-manager-applet nm-connection-editor python3-gi gir1.2-nm-1.0
+sudo apt install i3 i3lock i3status suckless-tools dex snixembed xss-lock picom xwallpaper imagemagick \
+  xsettingsd xdg-desktop-portal-gtk mate-polkit xcape xautolock upower poweralertd brightnessctl \
+  playerctl dunst pulseaudio-utils util-linux network-manager network-manager-applet nm-connection-editor \
+  python3-gi gir1.2-glib-2.0 gir1.2-nm-1.0 bluez blueman rofi alacritty xsel cinnamon-settings-daemon \
+  dbus-bin libglib2.0-bin x11-utils x11-xserver-utils x11-xkb-utils procps psmisc fonts-noto-core \
+  fontconfig breeze-cursor-theme qt5-gtk-platformtheme qt6-gtk-platformtheme
 ```
 
-`i3` brings `i3lock`, `i3status` and `dmenu`. `mate-polkit` is the password prompt for admin actions; it and the other XDG autostart entries are started by `dex`. **`i3-nm-applet.service`** runs NetworkManager's authentication agent for saved networks and VPNs. Its private GSettings under `$XDG_RUNTIME_DIR/i3-nm-applet` hide the icon and suppress duplicate Wi-Fi notifications without changing Cinnamon's preferences. The `nm-applet.desktop` override keeps dex from launching a second copy. Super+Shift+n still opens rofi.
+* Install the `DroidSansM Nerd Font` and `DroidSansM Nerd Font Propo` OTF files from the DroidSansMono Nerd Fonts package in `~/.local/share/fonts/` and run `fc-cache -f`. Alacritty uses the regular font and i3bar uses Propo for icons. The GTK and icon themes are listed under [Desktop Light/Dark Switching](#desktop-lightdark-switching).
+* `pulseaudio-utils` provides `pactl` for volume and microphone controls. `dunst` provides `dunstify` and `dunstctl`. The wallpaper uses `magick` (ImageMagick 7) and `xev` (x11-utils). Build [clipmenu](#clipboard-history-clipmenu) separately.
+* `dex` starts `mate-polkit` for admin password prompts along with the other XDG autostart entries. **`i3-nm-applet.service`** runs NetworkManager's authentication agent for saved networks and VPNs. Its private GSettings under `$XDG_RUNTIME_DIR/i3-nm-applet` hide the icon and suppress duplicate Wi-Fi notifications without changing Cinnamon's preferences. The `nm-applet.desktop` override keeps dex from launching a second copy. Super+Shift+n still opens rofi.
 
 ### Session services
 
-Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, bitday-resume-watch). In i3 nothing does, so:
-
-* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `snixembed`, `csd-clipboard`, `i3-focus-last`, `i3-nm-applet`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`. Once the target is up, `i3-session` runs the XDG autostart entries with `dex`: after the target, so that `snixembed` (see [Rofi Launcher](#rofi-launcher)) is already the tray watcher when tray apps start.
-* It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). The user's systemd outlives the X session (the tmux server keeps it alive), so without this the i3-only units would keep running into the next Cinnamon login.
+* At login, i3 runs **`i3-session`** once. It exports the display and desktop environment to systemd and D-Bus, starts the lock watcher and **`i3-session.target`**, then runs XDG autostart entries with `dex` once the snixembed tray watcher is ready.
+* Both desktop targets request `graphical-session.target`, which starts clipmenud, theme-switch and bitday-resume-watch. On exit, `i3-session` stops only `i3-session.target` and its services, including poweralertd. Systemd stops the shared target when nothing needs it. An in-place i3 restart keeps the session running.
+* A user's concurrent desktops still share the systemd environment and D-Bus. Cinnamon explicitly stops the shared target on exit, which can interrupt shared services and poweralertd. The i3 lock watcher and other i3-only units stay up. Separate logins are preferable.
 
 Enable the i3-only units once:
 
 ```sh
+systemctl --user daemon-reload
 systemctl --user enable picom.service xsettingsd.service snixembed.service csd-clipboard.service i3-focus-last.service i3-nm-applet.service bitday-wallpaper.service battery-idle-suspend.service
 systemctl --user add-wants i3-session.target poweralertd.service
 ```
 
 poweralertd's packaged unit is `WantedBy=graphical-session.target`, so a plain `enable` would also run it under Cinnamon, which has its own battery warnings.
+
+### Installation checks
+
+Run `docs/tests/i3-install` from the checkout for a clean Stow test, desktop file validation and dry runs of the i3 and Cinnamon autostart filters. It needs `desktop-file-utils` and the packages above. The validator flags `i3` as unregistered. The test accepts only that diagnostic because LightDM uses the literal name `i3` here. It checks that each session sees its own four launchers.
+
+`docs/tests/i3-session` checks both logout orders using temporary units in the user manager. `docs/tests/i3-power` uses mock supplies and skips real suspend. `docs/tests/i3-tray` needs `python3-dbus` and uses a private bus. `docs/tests/i3-display` needs `xvfb` and `xauth` and checks both palettes and a virtual display resize.
 
 ### Config
 
@@ -382,7 +394,7 @@ Colours and icons follow light/dark: `theme-switch` writes `~/.config/dunst/duns
 ### Battery
 
 * **poweralertd** (Debian's package and user service) shows UPower's low (10%) and critical (5%) battery warnings, and plugging or unplugging the charger, as notifications.
-* **`battery-idle-suspend.service`** runs `xautolock -time 60 -detectsleep`, which runs **`battery-idle-suspend`** (`.local/bin/`) after an hour idle. It suspends only if no AC adapter is online, as Cinnamon does (an hour idle on battery, never on AC). xautolock fires once per idle stretch: idle on AC at the hour mark and then unplugged suspends only after the next idle hour.
+* **`battery-idle-suspend.service`** runs `xautolock -time 60 -detectsleep`, which runs **`battery-idle-suspend`** (`.local/bin/`) after an hour idle. It requires a discharging system battery and no online external supply, including USB-C, USB PD and wireless chargers. Peripheral batteries are ignored. Unknown power states skip suspend. xautolock fires once per idle stretch: idle on AC at the hour mark and then unplugged suspends only after the next idle hour.
 
 ## Desktop Light/Dark Switching
 
@@ -432,7 +444,7 @@ The wallpaper follows the time of day through BitDay's 12 images, on a schedule 
 
 **i3** has nothing that plays the XML (`csd-background` starts without Cinnamon but never draws), so **`bitday-wallpaper`** (`.local/bin/`), run by **`bitday-wallpaper.service`**, draws the schedule itself. Outside fades it sets the image with `xwallpaper`. During a fade it blends the two images with ImageMagick every 15 seconds and sets the blend, written with fast PNG compression to `$XDG_RUNTIME_DIR` (about 0.17s of CPU per frame, roughly 2 minutes a day). It works out the image from the clock on every pass and never sleeps longer than a minute, so it catches up within a minute of a resume. (wallutils' `settimed` can't replace it: on X11 it needs feh, and its fades are a single 50% blend halfway through.)
 
-* **Known gap, more than one monitor:** `bitday-wallpaper` only redraws when the image or blend changes, so after connecting a monitor (or any other screen change) the new screen can stay blank, or the old one wrongly sized, until the next change: up to hours outside fades. Run `systemctl --user restart bitday-wallpaper`. If a second monitor ever becomes a regular thing, have an autorandr postswitch hook do it.
+A single `xev` process watches RandR events. Changing the output layout or resolution wakes the wallpaper script even outside a fade. It waits for a brief pause in the events before redrawing the current frame.
 
 The images aren't in the repo. On a new machine, download `BitDay-1920x1080.zip` from [bitday.me](https://bitday.me/download/#wallpapers) (use the screen's native resolution: scaling the pixel art blurs it), then:
 
@@ -463,7 +475,7 @@ Rofi is the application launcher and window switcher in both sessions (it replac
 * **`.config/rofi/themes/kanagawa-wave.rasi`** applies Alacritty's Kanagawa Wave colours to the bundled Gruvbox theme. **`.config/rofi/themes/compact.rasi`** sets the font, width, row count and spacing for both palettes and all pickers. Both palettes draw the panel at 75% opacity.
 * **`rofi-dmenu`** (`.local/bin/`) is `rofi-launcher -dmenu`: themed rofi as a drop-in for `dmenu`, for scripts that pipe in a list and read back the choice. clipmenu uses it as its launcher.
 * **`.local/lib/rofi_menu.py`** formats Wi-Fi, Bluetooth and tray entries. It keeps each label and icon on one row and accepts a selection only when rofi exits successfully with one valid index. Password prompts and notifications escape markup in device and network names.
-* **`rofi-tray`** (`.local/bin/`, Python with GLib's D-Bus) lists every tray app's menu items in one list, `App  ›  Submenu  ›  Item`, plus an `App  ›  Open` entry (a left click), so the tray never needs the mouse: type e.g. "steam exit". It reads the D-Bus tray protocol (StatusNotifierItem, with menus over `com.canonical.dbusmenu`), which apps only use when a watcher is running at their start; in i3 that's **`snixembed.service`**, which also draws their icons in i3bar's tray. Apps that only speak the old XEmbed protocol aren't listed, since their menus exist only inside the app. snixembed doesn't publish its list of items, so `rofi-tray` asks every bus client at the two paths apps use (`/StatusNotifierItem` and `/org/ayatana/NotificationItem/<id>`), all at once, in about 0.3s.
+* **`rofi-tray`** (`.local/bin/`, Python with GLib's D-Bus) lists every tray app's menu items in one list, `App  ›  Submenu  ›  Item`, plus an `App  ›  Open` entry (a left click), so the tray never needs the mouse: type e.g. "steam exit". It reads the D-Bus tray protocol (StatusNotifierItem, with menus over `com.canonical.dbusmenu`), which apps only use when a watcher is running at their start; in i3 that's **`snixembed.service`**, which also draws their icons in i3bar's tray. Apps that only speak the old XEmbed protocol aren't listed, since their menus exist only inside the app. snixembed doesn't publish its list of items, so `rofi-tray` asks every bus client at the two paths apps use (`/StatusNotifierItem` and `/org/ayatana/NotificationItem/<id>`), all at once with a 300 ms scan timeout. Apps share a further 600 ms for properties and menus. If a submenu stalls, the first layout stays usable. An app that exits while the menu is open cannot redirect a selection to its replacement.
 * **`rofi-wifi`** (`.local/bin/`, Python with libnm) lists actions first, then the connected network and nearby networks by signal. New scan results appear at the bottom. Networks with the same name but different security have separate rows. Before connecting, the menu checks the raw SSID and validates saved profiles against the adapter and access point. It prefers a compatible access point, then the strongest signal. A new personal network prompts for its password in rofi. **More settings** opens `nm-connection-editor` for hidden and enterprise networks. If activation fails, the menu attempts to remove only the newly created profile and reports cleanup errors. **Forget a network** reports success only after NetworkManager confirms deletion. Run `docs/tests/i3-wifi` to exercise these cases with synthetic profiles.
 * **`rofi-bluetooth`** (`.local/bin/`, Python over BlueZ's D-Bus API) lists paired devices, connected first, with their icon, state and battery level; picking one connects or disconnects it. Below them: **Scan for new devices** (devices are added to the open menu as they're found, unnamed ones skipped; picking one pairs, trusts and connects it), **Remove a device**, and power. Turning it on lifts an rfkill soft block first, by writing to `/dev/rfkill` as `rfkill unblock bluetooth` does (logind gives the session's user access). Results and errors come as notifications.
   * blueman-applet keeps running as the pairing agent (PIN and confirmation prompts) but without its tray icon: its `StatusIcon` plugin is off. That's stored in dconf, not in this repo; on a new machine run `gsettings set org.blueman.general plugin-list "['!StatusIcon']"`.

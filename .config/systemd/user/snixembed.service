@@ -5,7 +5,7 @@ Documentation=man:snixembed(1)
 # over D-Bus (StatusNotifierItem) only if a watcher is running when they
 # start; otherwise they fall back to plain XEmbed. snixembed is the watcher,
 # and shows their icons in i3bar's tray; rofi-tray reads their menus.
-PartOf=graphical-session.target
+PartOf=i3-session.target
 After=graphical-session.target
 
 [Service]

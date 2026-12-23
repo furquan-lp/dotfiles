@@ -5,7 +5,7 @@ Description=Clipboard manager (Cinnamon's csd-clipboard) for i3
 # so a file copied in Nemo still pastes as a file. Cinnamon runs this itself.
 # clipmenu only records history (own_clipboard 0): taking over the clipboard
 # itself, it served text alone, which broke copying files in Nemo.
-PartOf=graphical-session.target
+PartOf=i3-session.target
 After=graphical-session.target
 
 [Service]

@@ -1,0 +1,52 @@
+#!/bin/bash
+# Use a private supply tree and replace suspend with a marker.
+set -eu
+cd "$(dirname "$0")/../.."
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+mkdir "$tmp/supplies"
+sed -e "s|/sys/class/power_supply|$tmp/supplies|" \
+    -e 's/^exec systemctl suspend$/echo suspend/' .local/bin/battery-idle-suspend > "$tmp/check"
+! grep -q systemctl "$tmp/check" || exit 1
+check() {
+  local got
+  got=$(sh "$tmp/check")
+  [[ $got == "$1" ]] || { echo "Failed: $2" >&2; exit 1; }
+}
+cd "$tmp/supplies"
+check "" empty
+mkdir mouse
+echo Device > mouse/scope
+echo Battery > mouse/type
+echo Discharging > mouse/status
+check "" peripheral
+mkdir BAT0
+echo Battery > BAT0/type
+echo Discharging > BAT0/status
+echo 0 > BAT0/present
+check "" absent
+echo 1 > BAT0/present
+check suspend battery
+mkdir AC
+for type in Mains USB USB_C USB_PD USB_PD_PPS Wireless; do
+  echo "$type" > AC/type
+  echo 1 > AC/online
+  check "" "$type online"
+  echo 0 > AC/online
+  check suspend "$type offline"
+done
+echo 2 > AC/online
+check "" fast
+echo unknown > AC/online
+check "" unknown
+echo 0 > AC/online
+for status in Full Charging Unknown 'Not charging'; do
+  echo "$status" > BAT0/status
+  check "" "$status"
+done
+echo Discharging > BAT0/status
+mkdir USB
+echo USB > USB/type
+echo 1 > USB/online
+check "" multiple
+echo "Battery, peripherals, AC, USB, wireless and unknown states passed"

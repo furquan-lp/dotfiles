@@ -1,6 +1,6 @@
 [Unit]
 Description=Suspend after an hour idle on battery (i3)
-PartOf=graphical-session.target
+PartOf=i3-session.target
 After=graphical-session.target
 
 [Service]

@@ -1,6 +1,6 @@
 [Unit]
 Description=Focus the last window on the current workspace (i3, $mod+Tab)
-PartOf=graphical-session.target
+PartOf=i3-session.target
 After=graphical-session.target
 
 [Service]
