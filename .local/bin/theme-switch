@@ -115,7 +115,11 @@ gsettings set org.cinnamon.theme name "$desktop_theme"
   printf 'Net/ThemeName "%s"\nNet/IconThemeName "%s"\n' "$gtk_theme" "$icon_theme"
 } >"$STATE_DIR/xsettingsd.conf.tmp"
 mv -f "$STATE_DIR/xsettingsd.conf.tmp" "$STATE_DIR/xsettingsd.conf"
-systemctl --user try-reload-or-restart xsettingsd.service 2>/dev/null || true
+# --no-block: xsettingsd.service is ordered after theme-switch.service, and
+# systemd orders reload jobs too, so when this runs as that service (the
+# timer), waiting for the reload would wait for itself forever. Queued, the
+# reload runs as soon as this exits.
+systemctl --user --no-block try-reload-or-restart xsettingsd.service 2>/dev/null || true
 gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme"
 gsettings set org.gnome.desktop.interface icon-theme "$icon_theme"
 # Last, so anything reacting to the flag sees the rest already switched.
