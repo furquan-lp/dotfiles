@@ -8,5 +8,5 @@ i3wm.focus_fg:  #282828
 i3wm.tab_bg:    #ebdbb2
 i3wm.tab_fg:    #504945
 i3wm.urgent:    #cc241d
-i3wm.bar_bg:    #fbf1c7
+i3wm.bar_bg:    #ebdbb2
 i3wm.bar_sep:   #bdae93

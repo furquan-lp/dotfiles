@@ -15,7 +15,7 @@ set_from_resource $focus_fg i3wm.focus_fg #dcd7ba
 set_from_resource $tab_bg   i3wm.tab_bg   #2a2a37
 set_from_resource $tab_fg   i3wm.tab_fg   #c8c093
 set_from_resource $urgent   i3wm.urgent   #e82424
-set_from_resource $bar_bg   i3wm.bar_bg   #1f1f28
+set_from_resource $bar_bg   i3wm.bar_bg   #16161d
 set_from_resource $bar_sep  i3wm.bar_sep  #54546d
 
 # --- Session -----------------------------------------------------------------
