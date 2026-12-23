@@ -1,0 +1,98 @@
+#!/bin/bash
+# Volume, microphone, brightness and media keys with on-screen feedback, as a
+# desktop shows: does the change, then a dunst notification with the new level
+# (glyph, label, percent, progress bar). Each kind has its own stack tag, so
+# repeated presses update one popup instead of stacking new ones. Run by the
+# i3 key bindings.
+#
+#   osd volume up|down|mute   osd mic mute   osd brightness up|down
+#   osd media play-pause|next|previous
+#
+# Glyphs (Nerd Font, as on the bar) rather than icons: Flat Remix's volume
+# icons are white and its brightness icons dark, so one of them is always
+# faint. Text takes the notification's colour in both modes. dunstrc's [osd]
+# rule keeps these out of the history and closes them quickly.
+
+set -uo pipefail
+
+STEP=5
+
+show() {   # show <tag> <text> [percent]
+  local args=(-a osd -u low -h "string:x-dunst-stack-tag:osd-$1")
+  [[ -n "${3:-}" ]] && args+=(-h "int:value:$3")
+  dunstify "${args[@]}" "$2" >/dev/null 2>&1 || true
+}
+
+volume_percent() {   # first channel's percent, e.g. 80
+  pactl get-sink-volume @DEFAULT_SINK@ | grep -o -m1 '[0-9]*%' | head -1 | tr -d %
+}
+
+volume() {
+  case "${1:-}" in
+    up)
+      # Capped at 100%: pactl +5% would go past it
+      local v; v=$(volume_percent)
+      if (( v + STEP >= 100 )); then
+        pactl set-sink-volume @DEFAULT_SINK@ 100%
+      else
+        pactl set-sink-volume @DEFAULT_SINK@ "+$STEP%"
+      fi
+      pactl set-sink-mute @DEFAULT_SINK@ 0 ;;
+    down) pactl set-sink-volume @DEFAULT_SINK@ "-$STEP%" ;;
+    mute) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+    *) return 2 ;;
+  esac
+  local v; v=$(volume_percent)
+  if pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes; then
+    show volume "󰖁  Muted" "$v"
+  else
+    local glyph=󰕾
+    (( v < 67 )) && glyph=󰖀
+    (( v < 34 )) && glyph=󰕿
+    show volume "$glyph  Volume  $v%" "$v"
+  fi
+}
+
+mic() {
+  pactl set-source-mute @DEFAULT_SOURCE@ toggle
+  if pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes; then
+    show mic "󰍭  Microphone off"
+  else
+    show mic "󰍬  Microphone on"
+  fi
+}
+
+brightness() {
+  case "${1:-}" in
+    up) brightnessctl -q set "$STEP%+" ;;
+    # -n: never down to 0 (a black screen)
+    down) brightnessctl -q -n set "$STEP%-" ;;
+    *) return 2 ;;
+  esac
+  # brightnessctl -m: device,class,current,percent%,max
+  local p; p=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+  show brightness "󰃠  Brightness  $p%" "$p"
+}
+
+media() {
+  playerctl "$1" 2>/dev/null || { show media "󰝛  No player"; return; }
+  sleep 0.15   # let the player report the new track or state
+  local status title artist glyph
+  status=$(playerctl status 2>/dev/null)
+  title=$(playerctl metadata title 2>/dev/null)
+  artist=$(playerctl metadata artist 2>/dev/null)
+  case "$status" in
+    Playing) glyph=󰐊 ;;
+    Paused) glyph=󰏤 ;;
+    *) glyph=󰓛 ;;
+  esac
+  show media "$glyph  ${title:-$status}${artist:+  ·  $artist}"
+}
+
+case "${1:-}" in
+  volume) volume "${2:-}" ;;
+  mic) mic ;;
+  brightness) brightness "${2:-}" ;;
+  media) media "${2:-play-pause}" ;;
+  *) echo "Usage: osd volume up|down|mute | mic mute | brightness up|down | media play-pause|next|previous" >&2; exit 2 ;;
+esac

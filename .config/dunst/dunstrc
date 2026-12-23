@@ -34,6 +34,10 @@
     progress_bar_height = 6
     progress_bar_frame_width = 0
     progress_bar_corner_radius = 3
+    # The full text width (width 380 minus 2 x horizontal_padding); dunst's
+    # default cap is 300
+    progress_bar_min_width = 356
+    progress_bar_max_width = 356
 
     icon_position = left
     min_icon_size = 32
@@ -58,3 +62,11 @@
 [urgency_critical]
     # Stays until closed
     timeout = 0
+
+# Volume, brightness and media key feedback from osd (.local/bin/): brief, a
+# single line over the progress bar, and kept out of the history
+[osd]
+    appname = osd
+    format = "<b>%s</b>"
+    timeout = 1500ms
+    history_ignore = yes
