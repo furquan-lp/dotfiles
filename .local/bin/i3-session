@@ -11,6 +11,14 @@ set -uo pipefail
 # Units need the display, and dbus-activated services too
 dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
   XDG_CURRENT_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORMTHEME
+# The user manager can outlive this login. Give xss-lock the session ID
+# explicitly without changing XDG_SESSION_ID for unrelated user services.
+session=${XDG_SESSION_ID:-$(loginctl show-session self -p Id --value)}
+if [[ -z $session ]] || ! systemctl --user start "i3-lock@$session.service"; then
+  # Keep locking in the X session even if the user manager is unavailable.
+  echo "i3-session: couldn't start supervised locking, starting xss-lock directly" >&2
+  xss-lock --transfer-sleep-lock -- "$HOME/.local/bin/i3-lock" &
+fi
 systemctl --user start i3-session.target
 
 # XDG autostart apps, after the target so snixembed's StatusNotifier watcher

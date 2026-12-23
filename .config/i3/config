@@ -27,9 +27,8 @@ set_from_resource $bar_sep  i3wm.bar_sep  #54546d
 # hidden in ~/.config/autostart, so Cinnamon doesn't start it either).
 exec --no-startup-id ~/.local/bin/i3-session
 
-# Lock with i3lock: before suspend (xss-lock holds a delay inhibitor) and when
-# the X screensaver fires after 15 minutes idle; Kanagawa's background.
-exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork --color=1f1f28
+# i3-session starts i3-lock@.service for suspend and the X screensaver.
+# Lock after 15 minutes idle.
 exec --no-startup-id xset s 900 900
 # Screen off a minute after the lock
 exec --no-startup-id xset dpms 960 960 960
