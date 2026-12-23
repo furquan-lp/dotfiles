@@ -1,0 +1,39 @@
+#!/bin/sh
+# clipmenu's launcher in clipmenu-clip: the themed rofi (rofi-dmenu) plus
+# Shift+Delete, which removes the highlighted clip from the history, and
+# Ctrl+Shift+Delete, which clears the whole history (after a No/Yes prompt).
+#
+# On Shift+Delete rofi exits with 10 (kb-custom-1) and prints the line, e.g.
+# "[24] hello world". That exact line goes to clipdelmenu, so clipmenu's own
+# code deletes the clip by its [index]. Then this exits 10, clipmenu passes
+# that on, and clipmenu-clip reopens the menu on the same row.
+# On Ctrl+Shift+Delete (kb-custom-2) rofi exits with 11: confirm, clear with
+# clipdel's pattern ^ (it matches every clip, even an empty one), exit 11, and
+# clipmenu-clip closes.
+
+# clipdelmenu's launcher: "pick" the line chosen above
+if [ -n "${CLIPMENU_DELETE_LINE:-}" ]; then
+  cat >/dev/null
+  printf '%s\n' "$CLIPMENU_DELETE_LINE"
+  exit 0
+fi
+
+dir=$(dirname "$0")
+# rofi binds Shift+Delete to kb-delete-entry (history entries, unused here)
+out=$("$dir/rofi-dmenu" -kb-delete-entry "" -kb-custom-1 Shift+Delete \
+  -kb-custom-2 Control+Shift+Delete -format 'i s' \
+  ${CLIPMENU_ROW:+-selected-row "$CLIPMENU_ROW"} "$@")
+status=$?
+row=${out%% *}
+line=${out#* }
+
+case $status in
+  0) printf '%s\n' "$line" ;;
+  10)
+    CLIPMENU_DELETE_LINE=$line CM_LAUNCHER="$dir/clipmenu-rofi" \
+      CM_LAUNCHER_PASS_DMENU_ARGS=0 "$dir/clipdelmenu" >/dev/null 2>&1
+    printf '%s\n' "$row" >"${XDG_RUNTIME_DIR:-/tmp}/clipmenu-rofi.row"
+    ;;
+  11) "$dir/rofi-confirm" "Clear clipboard history?" "$dir/clipdel" -d '^' ;;
+esac
+exit "$status"
