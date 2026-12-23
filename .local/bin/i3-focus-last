@@ -1,0 +1,135 @@
+#!/usr/bin/python3 -I
+"""Focus the previously focused window on the current workspace (i3), like
+tmux's last-window / last-pane, for tabs, stacks, splits and floating windows.
+
+Runs as a daemon (i3-focus-last.service). It keeps a focus history from i3's
+window events, and acts on the binding `bindsym $mod+Tab nop focus-last`:
+i3 reports every binding it runs over IPC, so no process is started per key
+press. On it, it focuses the most recently focused window that is on the
+focused workspace and isn't the focused window. Pressing it again goes back.
+
+Standard library only: the i3 IPC protocol is "i3-ipc", a 32-bit length and
+type, then JSON (https://i3wm.org/docs/ipc.html).
+"""
+
+import json
+import socket
+import struct
+import subprocess
+import sys
+
+MAGIC = b"i3-ipc"
+RUN_COMMAND, SUBSCRIBE, GET_TREE = 0, 2, 4
+EVENT_WINDOW, EVENT_BINDING, EVENT_SHUTDOWN = 3, 5, 6
+TRIGGER = "nop focus-last"
+HISTORY = 100
+
+
+def connect():
+    path = subprocess.run(["i3", "--get-socketpath"], capture_output=True,
+                          text=True, check=True).stdout.strip()
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(path)
+    return sock
+
+
+def send(sock, kind, payload=""):
+    data = payload.encode()
+    sock.sendall(MAGIC + struct.pack("=II", len(data), kind) + data)
+
+
+def recv_exact(sock, n):
+    buf = b""
+    while len(buf) < n:
+        chunk = sock.recv(n - len(buf))
+        if not chunk:
+            raise ConnectionError("i3 closed the connection")
+        buf += chunk
+    return buf
+
+
+def receive(sock):
+    """(type, payload); events have the high bit set, cleared here."""
+    header = recv_exact(sock, len(MAGIC) + 8)
+    length, kind = struct.unpack("=II", header[len(MAGIC):])
+    payload = json.loads(recv_exact(sock, length))
+    is_event = bool(kind & 0x80000000)
+    return kind & 0x7FFFFFFF, is_event, payload
+
+
+def request(sock, kind, payload=""):
+    send(sock, kind, payload)
+    while True:
+        rkind, is_event, data = receive(sock)
+        if not is_event and rkind == kind:
+            return data
+
+
+def focused_workspace_windows(tree):
+    """(ids of the windows on the focused workspace, id of the focused one)."""
+    def windows(node):
+        children = node.get("nodes", []) + node.get("floating_nodes", [])
+        if not children and node.get("window"):
+            yield node
+        for child in children:
+            yield from windows(child)
+
+    def find_workspaces(node):
+        if node.get("type") == "workspace":
+            yield node
+        else:
+            for child in node.get("nodes", []):
+                yield from find_workspaces(child)
+
+    for ws in find_workspaces(tree):
+        wins = list(windows(ws))
+        focused = [w["id"] for w in wins if w.get("focused")]
+        if focused:
+            return {w["id"] for w in wins}, focused[0]
+    return set(), None
+
+
+def main():
+    events, commands = connect(), connect()
+    send(events, SUBSCRIBE, json.dumps(["window", "binding", "shutdown"]))
+    history = []  # container ids, most recent first
+
+    # Start with the currently focused window
+    _, current = focused_workspace_windows(request(commands, GET_TREE))
+    if current:
+        history.append(current)
+
+    while True:
+        kind, is_event, data = receive(events)
+        if not is_event:
+            continue  # the subscribe reply
+        if kind == EVENT_SHUTDOWN:
+            # "restart": i3 comes back; exit non-zero so systemd restarts us
+            # and we reconnect. "exit": the session ends and stops us anyway.
+            sys.exit(1)
+        if kind == EVENT_WINDOW:
+            con_id = data.get("container", {}).get("id")
+            if data.get("change") == "focus" and con_id:
+                if con_id in history:
+                    history.remove(con_id)
+                history.insert(0, con_id)
+                del history[HISTORY:]
+            elif data.get("change") == "close" and con_id in history:
+                history.remove(con_id)
+        elif kind == EVENT_BINDING:
+            if data.get("binding", {}).get("command", "").strip() != TRIGGER:
+                continue
+            on_ws, current = focused_workspace_windows(
+                request(commands, GET_TREE))
+            target = next((c for c in history
+                           if c != current and c in on_ws), None)
+            if target:
+                request(commands, RUN_COMMAND, f"[con_id={target}] focus")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ConnectionError, OSError, subprocess.CalledProcessError) as e:
+        print(f"i3-focus-last: {e}", file=sys.stderr)
+        sys.exit(1)

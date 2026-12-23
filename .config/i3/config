@@ -110,6 +110,11 @@ for_window [class="Blueman-manager"] floating enable, move position center
 floating_modifier $mod
 tiling_drag modifier titlebar
 
+# Back to the previously focused window on this workspace (tab, stack, split
+# or floating), like tmux's prefix l / prefix ;. Press again to return.
+# i3-focus-last.service acts on this nop, which i3 reports over IPC.
+bindsym $mod+Tab nop focus-last
+
 bindsym $mod+Shift+q kill
 
 # hjkl as in tmux and Neovim (stock i3 uses jkl;); arrow keys work too
