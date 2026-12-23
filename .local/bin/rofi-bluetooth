@@ -22,7 +22,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 
 # Keep isolated mode. Load our helper relative to the Stow link's target.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
-from rofi_menu import ROFI_DMENU, live_selection, markup, plain, rofi, row  # noqa: E402
+from rofi_menu import ROFI_DMENU, distinct_labels, live_selection, markup, plain, rofi, row  # noqa: E402
 
 BLUEZ = "org.bluez"
 ADAPTER = "org.bluez.Adapter1"
@@ -229,15 +229,17 @@ def scan(adapter_path):
 def remove(adapter_path):
     paired = sorted(devices(adapter_path, paired=True),
                     key=lambda d: d[1].get("Alias", "").lower())
-    i = rofi("Remove", [row(d.get("Alias", "?"), d.get("Icon", "bluetooth"))
-                        for _, d, _ in paired])
+    labels = distinct_labels((d.get("Alias", "?"), d.get("Address") or path)
+                             for path, d, _ in paired)
+    i = rofi("Remove", [row(label, d.get("Icon", "bluetooth"))
+                        for label, (_, d, _) in zip(labels, paired)])
     if i is None:
         return
-    path, dev, _ = paired[i]
+    path = paired[i][0]
     try:
         call(adapter_path, ADAPTER, "RemoveDevice",
              GLib.Variant("(o)", (path,)))
-        notify(f"Removed {dev.get('Alias', 'device')}")
+        notify(f"Removed {labels[i]}")
     except GLib.Error as e:
         notify(error_text(e))
 

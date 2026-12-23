@@ -24,7 +24,7 @@ from gi.repository import Gio, GLib, NM  # noqa: E402
 
 # Keep isolated mode. Load our helper relative to the Stow link's target.
 sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
-from rofi_menu import ROFI_DMENU, live_selection, markup, plain, rofi, row  # noqa: E402
+from rofi_menu import ROFI_DMENU, distinct_labels, live_selection, markup, plain, rofi, row  # noqa: E402
 
 ApFlags = getattr(NM, "80211ApFlags")
 ApSec = getattr(NM, "80211ApSecurityFlags")
@@ -316,13 +316,12 @@ def signal_icon(ap):
 
 def forget():
     conns = saved_wifi()
-    i = rofi("Forget", [row(c.get_id().removeprefix("Auto "),
-                            "network-wireless") for c in conns])
+    labels = distinct_labels((c.get_id().removeprefix("Auto "), c.get_uuid()) for c in conns)
+    i = rofi("Forget", [row(label, "network-wireless") for label in labels])
     if i is None:
         return
-    conn = conns[i]
-    name = conn.get_id().removeprefix("Auto ")
-    error = delete_profile(conn)
+    name = labels[i]
+    error = delete_profile(conns[i])
     notify(f"Couldn't forget {name}: {error}" if error else f"Forgot {name}")
 
 

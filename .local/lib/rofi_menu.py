@@ -3,6 +3,7 @@
 import os
 import re
 import subprocess
+from collections import Counter
 from pathlib import Path
 
 from gi.repository import GLib
@@ -21,6 +22,14 @@ def markup(text):
 
 def row(text, icon):
     return f"{plain(text)}\0icon\x1f{plain(icon)}\n"
+
+
+def distinct_labels(entries):
+    """Append identifiers only when names would look the same in rofi."""
+    labels = [(plain(name).strip(), identifier) for name, identifier in entries]
+    counts = Counter(name for name, _ in labels)
+    return [f"{name}  ·  {identifier}" if counts[name] > 1 else name
+            for name, identifier in labels]
 
 
 def selection(status, output, count):

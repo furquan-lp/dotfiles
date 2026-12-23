@@ -14,7 +14,7 @@ The clone command uses GitHub SSH access. Create the directories below before ru
 
 ```sh
 sudo apt install git stow tmux fzf starship git-delta xclip wmctrl xdotool
-git clone --branch i3 git@github.com:furquan-lp/dotfiles.git ~/dotfiles
+git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
 mkdir -p ~/.local/bin ~/.local/lib ~/.local/share/applications ~/.local/share/backgrounds \
   ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
   ~/.config/dunst ~/.config/nvim
@@ -473,7 +473,7 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 ### Tray and device menus
 
-[`rofi_menu.py`](.local/lib/rofi_menu.py) keeps each label and icon on one row and validates the chosen index before dispatching an action. Wi-Fi and Bluetooth report results through dunst. The NetworkManager and Blueman settings windows open centered and floating.
+[`rofi_menu.py`](.local/lib/rofi_menu.py) keeps each label and icon on one row and validates the chosen index before dispatching an action. When names repeat, **Forget** shows the Wi-Fi profile UUID and **Remove** shows the Bluetooth address. Wi-Fi and Bluetooth report results through dunst. The NetworkManager and Blueman settings windows open centered and floating.
 
 * [**Tray**](.local/bin/rofi-tray) lists `App › Open` and searchable submenu actions. `snixembed` supplies the StatusNotifier watcher and tray icons. XEmbed-only applications have no D-Bus menu. Discovery allows 300 ms for the parallel scan, followed by a shared 600 ms for app properties and menus. A slow submenu can leave the initial layout visible.
 * [**Wi-Fi**](.local/bin/rofi-wifi) shows actions, the current network and nearby networks by signal. New results appear at the bottom. It distinguishes security types, rechecks the SSID and prefers saved profiles compatible with the adapter and access point. New personal networks use a masked password prompt. **More settings** opens `nm-connection-editor` for hidden, enterprise and other advanced networks. When activation fails, the menu attempts to remove only the profile it just created and reports cleanup errors. **Forget a network** reports success after NetworkManager confirms deletion.

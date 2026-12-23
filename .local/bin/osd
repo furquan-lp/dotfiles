@@ -131,6 +131,7 @@ media_info() {
 
 media() {
   local players player before info delay status title artist glyph action changed=false
+  local sep=$'\x1f' track
   case "$1" in
     play-pause) action="Play/pause" ;;
     next) action="Next track" ;;
@@ -156,9 +157,14 @@ media() {
     sleep "$delay"
     info=$(media_info "$player") || continue
     [[ -n $info && $info != "$before" ]] || continue
-    # A title or artist update can arrive before the playback state changes.
+    # Status and track metadata can arrive in either order.
     if [[ $1 == play-pause ]]; then
-      [[ -n $before && ${info%%$'\x1f'*} != "${before%%$'\x1f'*}" ]] || continue
+      [[ -n $before && ${info%%"$sep"*} != "${before%%"$sep"*}" ]] || continue
+    else
+      # A status-only reply or a cleared title and artist cannot confirm a skip.
+      [[ $before == *"$sep"* && $info == *"$sep"* ]] || continue
+      track=${info#*"$sep"}
+      [[ $track != "$sep" && $track != "${before#*"$sep"}" ]] || continue
     fi
     changed=true
     break
@@ -170,7 +176,7 @@ media() {
   fi
   info=${info//$'\n'/ }
   info=${info//$'\r'/ }
-  IFS=$'\x1f' read -r status title artist <<<"$info"
+  IFS=$sep read -r status title artist <<<"$info"
   case "$status" in
     Playing) glyph=󰐊 ;;
     Paused) glyph=󰏤 ;;
