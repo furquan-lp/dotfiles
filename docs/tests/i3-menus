@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -IB
-"""Exercise rofi in a private X server."""
+"""Exercise rofi and clipmenu in a private X server with a disposable history."""
 import os
 from pathlib import Path
 import subprocess as sp
@@ -8,6 +8,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
+BIN = ROOT / ".local/bin"
 sys.path.append(str(ROOT / ".local/lib"))
 import rofi_menu as menu
 from gi.repository import GLib
@@ -16,13 +17,21 @@ from gi.repository import GLib
 def start():
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp)
+        local = home / ".local/bin"
+        local.mkdir(parents=True)
+        for name in ("clipmenud", "clipdel", "clipdelmenu", "clipmenu", "clipserve"):
+            (local / name).symlink_to(Path.home() / ".local/bin" / name)
+        for name in ("clipmenu-rofi", "clipmenu-clip", "rofi-dmenu", "rofi-launcher"):
+            (local / name).symlink_to(BIN / name)
         (home / ".config").mkdir()
-        (home / ".config/rofi").symlink_to(ROOT / ".config/rofi")
+        for name in ("rofi", "clipmenu"):
+            (home / ".config" / name).symlink_to(ROOT / ".config" / name)
+        (home / ".local/state").mkdir()
         sp.run(["xvfb-run", "-a", "-n", "191", "dbus-run-session", "--",
                 sys.executable, "-IB", __file__, tmp], check=True, timeout=40,
-               env=dict(PATH=os.environ["PATH"], HOME=tmp,
+               env=dict(PATH=f"{local}:{os.environ['PATH']}", HOME=tmp,
                         XDG_RUNTIME_DIR=tmp, LANG="C.UTF-8", XDG_CURRENT_DESKTOP="i3",
-                        GIO_USE_VFS="local"))
+                        CM_DIR=tmp, GIO_USE_VFS="local"))
 
 
 def until(check):
@@ -75,11 +84,66 @@ def menus():
     print("Menu encoding, invalid indices, live additions, duplicates and cancel passed")
 
 
+def history():
+    return sp.check_output(["clipdel", "^"], text=True).splitlines()
+
+
+def choose(*action):
+    picker = sp.Popen(["clipmenu-clip"])
+    until(lambda: window("Clipboard"))
+    keys("ctrl+shift+Delete")
+    until(lambda: window("Clear clipboard history?"))
+    keys(*action)
+    picker.wait(timeout=3)
+
+
+def clipboard():
+    manager = sp.Popen(["csd-clipboard"], stderr=sp.DEVNULL)
+    daemon = sp.Popen(["clipmenud"])
+    try:
+        time.sleep(.5)
+        assert manager.poll() is None and daemon.poll() is None
+        sp.run(["xsel", "-pi"], input=b"primary", check=True)
+        for value in (b"older", b"active"):
+            sp.run(["xsel", "-bi"], input=value, check=True)
+            until(lambda: value.decode() in history())
+        choose("Escape")
+        choose("Return")
+        assert set(history()) == {"older", "active"}
+        picker = sp.Popen(["clipmenu-clip"])
+        until(lambda: window("Clipboard"))
+        keys("Down", "shift+Delete")
+        until(lambda: history() == ["active"])
+        until(lambda: window("Clipboard"))
+        keys("Escape")
+        picker.wait(timeout=3)
+        choose("Down", "Down", "Return")
+        assert not history() and sp.check_output(["xsel", "-bo"]) == b"active"
+        daemon.terminate()
+        daemon.wait(timeout=2)
+        daemon = sp.Popen(["clipmenud"])
+        until(lambda: history() == ["active"])
+        choose("Down", "Return")
+        daemon.terminate()
+        daemon.wait(timeout=2)
+        daemon = sp.Popen(["clipmenud"])
+        time.sleep(.5)
+        assert daemon.poll() is None and not history()
+        assert not sp.run(["xsel", "-bo"], capture_output=True).stdout
+        assert sp.check_output(["xsel", "-po"]) == b"primary"
+        print("Clipboard cancel, single delete, both clear modes, restart and PRIMARY passed")
+    finally:
+        for process in (daemon, manager):
+            process.terminate()
+            process.wait(timeout=2)
+
+
 if len(sys.argv) == 1:
     start()
 else:
     server = int(Path(f"/tmp/.X{os.environ['DISPLAY'][1:]}-lock").read_text())
-    if (sys.argv[1:] != [os.environ["HOME"]]
+    if (sys.argv[1:] != [os.environ["HOME"]] or os.environ["CM_DIR"] != os.environ["HOME"]
             or Path(f"/proc/{server}/comm").read_text().strip() != "Xvfb"):
         sys.exit("Run without arguments")
     menus()
+    clipboard()

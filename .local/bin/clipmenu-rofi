@@ -1,15 +1,13 @@
 #!/bin/sh
 # clipmenu's launcher in clipmenu-clip: the themed rofi (rofi-dmenu) plus
 # Shift+Delete, which removes the highlighted clip from the history, and
-# Ctrl+Shift+Delete, which clears the whole history (after a No/Yes prompt).
+# Ctrl+Shift+Delete, which asks whether to clear the active copy too.
 #
 # On Shift+Delete rofi exits with 10 (kb-custom-1) and prints the line, e.g.
 # "[24] hello world". That exact line goes to clipdelmenu, so clipmenu's own
 # code deletes the clip by its [index]. Then this exits 10, clipmenu passes
 # that on, and clipmenu-clip reopens the menu on the same row.
-# On Ctrl+Shift+Delete (kb-custom-2) rofi exits with 11: confirm, clear with
-# clipdel's pattern ^ (it matches every clip, even an empty one), exit 11, and
-# clipmenu-clip closes.
+# On Ctrl+Shift+Delete (kb-custom-2), always exit 11 so clipmenu-clip closes.
 
 # clipdelmenu's launcher: "pick" the line chosen above
 if [ -n "${CLIPMENU_DELETE_LINE:-}" ]; then
@@ -19,6 +17,20 @@ if [ -n "${CLIPMENU_DELETE_LINE:-}" ]; then
 fi
 
 dir=$(dirname "$0")
+clear_history() {
+  choice=$(printf '%s\n' 'Cancel' 'Clear history and clipboard' 'Clear history only' |
+    "$dir/rofi-dmenu" -p 'Clear clipboard history?' -no-custom -l 3) || return 0
+  case $choice in
+    'Clear history and clipboard')
+      # clipmenud imports CLIPBOARD at startup. Leave PRIMARY alone.
+      xsel --clipboard --clear || return 1 ;;
+    'Clear history only') ;;
+    *) return 0 ;;
+  esac
+  # clipdel prints what it removes. Keep that out of clipmenu's selection.
+  "$dir/clipdel" -d '^' >/dev/null
+}
+
 # rofi binds Shift+Delete to kb-delete-entry (history entries, unused here)
 out=$("$dir/rofi-dmenu" -kb-delete-entry "" -kb-custom-1 Shift+Delete \
   -kb-custom-2 Control+Shift+Delete -format 'i s' \
@@ -34,6 +46,6 @@ case $status in
       CM_LAUNCHER_PASS_DMENU_ARGS=0 "$dir/clipdelmenu" >/dev/null 2>&1
     printf '%s\n' "$row" >"${XDG_RUNTIME_DIR:-/tmp}/clipmenu-rofi.row"
     ;;
-  11) "$dir/rofi-confirm" "Clear clipboard history?" "$dir/clipdel" -d '^' ;;
+  11) clear_history || dunstify "Could not finish clearing clipboard history" >&2 ;;
 esac
 exit "$status"
