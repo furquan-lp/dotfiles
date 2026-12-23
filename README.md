@@ -281,7 +281,7 @@ This setup assumes a working X11 desktop with LightDM, a systemd user session an
 
 ```sh
 sudo apt install i3 i3lock i3status suckless-tools dex snixembed xss-lock picom xwallpaper imagemagick \
-  xsettingsd xdg-desktop-portal-gtk mate-polkit xcape xautolock upower poweralertd brightnessctl \
+  xsettingsd xdg-desktop-portal-gtk mate-polkit xautolock upower poweralertd brightnessctl \
   playerctl dunst pulseaudio-utils util-linux network-manager network-manager-applet nm-connection-editor \
   python3-gi gir1.2-glib-2.0 gir1.2-nm-1.0 bluez blueman rofi alacritty xsel cinnamon-settings-daemon \
   cinnamon-common cinnamon-desktop-data xapps-common gsettings-desktop-schemas \
@@ -459,13 +459,11 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 ## Rofi Launcher
 
-[`rofi-launcher`](.local/bin/rofi-launcher) reads the mode file each time it opens. It uses `kanagawa-wave` for dark mode and the bundled `gruvbox-light` otherwise. [`compact.rasi`](.config/rofi/themes/compact.rasi) sets the size, spacing, font and 75% panel opacity. [`rofi-dmenu`](.local/bin/rofi-dmenu) uses the same launcher for scripted menus.
-
-In i3, `xcape` maps a tap of the left Super key to `Super+d`. Tap again to close the menu.
+[`rofi-launcher`](.local/bin/rofi-launcher) reads the mode file each time it opens. It uses `kanagawa-wave` for dark mode and the bundled `gruvbox-light` otherwise. [`compact.rasi`](.config/rofi/themes/compact.rasi) sets the size, spacing, font and 75% panel opacity. [`rofi-dmenu`](.local/bin/rofi-dmenu) uses the same launcher for scripted menus. Press the key that opened the applications menu again to close it.
 
 | Key / Action | Opens |
 | --- | --- |
-| `Super` (also `Super+d` in i3) | Applications (`-show drun`) |
+| `Super+d` (i3) / `Super` (Cinnamon) | Applications (`-show drun`) |
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
 | `Super+Shift+t` (i3) | Tray apps' menus (`rofi-tray`) |

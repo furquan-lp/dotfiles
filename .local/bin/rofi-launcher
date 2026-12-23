@@ -6,10 +6,8 @@ case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch/mode" 2>/dev/nul
   *)    theme=gruvbox-light ;;
 esac
 
-# Super toggles the menu. In Cinnamon, Super_L opens it, so pressing it again
-# closes it. In i3, xcape turns a tap of Super into Super+d (the i3 binding),
-# which arrives after the Super_L press: closing on Super_L would close the
-# menu and then reopen it, so close on Super+d there instead.
+# The key that opens the menu also closes it: Super_L in Cinnamon, Super+d in
+# i3, where closing on Super_L would block Super+d and other Super bindings
 case "$XDG_CURRENT_DESKTOP" in
   i3) super=Super+d ;;
   *)  super=Super_L ;;
