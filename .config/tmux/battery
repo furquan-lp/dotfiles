@@ -1,0 +1,33 @@
+#!/bin/sh
+# Battery level icon, with a bolt when plugged in, for tmux's status-right.
+# Prints nothing on machines without a battery. The argument replaces
+# /sys/class/power_supply for testing.
+for supply in "${1:-/sys/class/power_supply}"/*; do
+  read -r type 2>/dev/null < "$supply/type" || continue
+  [ "$type" = Battery ] || continue
+  # Ignore peripherals (mice, headsets) and empty battery bays.
+  scope='' present=1
+  [ ! -e "$supply/scope" ] || read -r scope < "$supply/scope"
+  [ ! -e "$supply/present" ] || read -r present < "$supply/present"
+  [ "$scope" != Device ] && [ "$present" = 1 ] || continue
+  read -r capacity 2>/dev/null < "$supply/capacity" || continue
+  read -r status 2>/dev/null < "$supply/status" || status=Unknown
+  [ "$capacity" -le 100 ] || capacity=100
+
+  # Nerd Font glyphs for 0%, 10%, ... 100%
+  set -- 󰂎 󰁺 󰁻 󰁼 󰁽 󰁾 󰁿 󰂀 󰂁 󰂂 󰁹
+  shift $((capacity / 10))
+
+  # Bolt on external power, including when full or held at a charge limit.
+  # Red at 10%, the low-battery threshold of i3status and UPower.
+  case "$status" in
+    Charging|Full|'Not charging') printf ' %s󱐋\n' "$1" ;;
+    *)
+      if [ "$status" = Discharging ] && [ "$capacity" -le 10 ]; then
+        printf ' #[fg=red]%s#[fg=default]\n' "$1"
+      else
+        printf ' %s\n' "$1"
+      fi ;;
+  esac
+  exit
+done

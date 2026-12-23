@@ -562,7 +562,7 @@ Press the prefix, release it, then press the key. New panes inherit the current 
 
 ### Config Layout & Theming
 
-[`tmux.conf`](.config/tmux/tmux.conf) enables mouse selection, resizing and scrolling. The status bar is at the top with the session name, windows, pane title and clock. One line is active by default. To show the configured pane sizes and active pane on a second line, add `set -g status 2` to `~/.tmux.local.conf`.
+[`tmux.conf`](.config/tmux/tmux.conf) enables mouse selection, resizing and scrolling. The status bar is at the top with the session name, windows, pane title, battery and clock. [`battery`](.config/tmux/battery) prints a Nerd Font icon for the charge level, followed by a lightning bolt when plugged in and red at 10% or below when discharging. It prints nothing without a battery. One line is active by default. To show the configured pane sizes and active pane on a second line, add `set -g status 2` to `~/.tmux.local.conf`.
 
 * The terminal title shows the pane title, window name and session name. Escape time is 5 ms. Extended keys use CSI u encoding and terminal escape passthrough is enabled.
 * [`tmux.dark.conf`](.config/tmux/tmux.dark.conf) and [`tmux.light.conf`](.config/tmux/tmux.light.conf) set the window colors. Startup reads the [desktop mode](#desktop-lightdark-switching) or falls back to the clock. `theme-switch` reloads colors in the default server.
