@@ -1,0 +1,85 @@
+#!/usr/bin/python3 -IB
+"""Exercise rofi in a private X server."""
+import os
+from pathlib import Path
+import subprocess as sp
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.append(str(ROOT / ".local/lib"))
+import rofi_menu as menu
+from gi.repository import GLib
+
+
+def start():
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        (home / ".config").mkdir()
+        (home / ".config/rofi").symlink_to(ROOT / ".config/rofi")
+        sp.run(["xvfb-run", "-a", "-n", "191", "dbus-run-session", "--",
+                sys.executable, "-IB", __file__, tmp], check=True, timeout=40,
+               env=dict(PATH=os.environ["PATH"], HOME=tmp,
+                        XDG_RUNTIME_DIR=tmp, LANG="C.UTF-8", XDG_CURRENT_DESKTOP="i3",
+                        GIO_USE_VFS="local"))
+
+
+def until(check):
+    for _ in range(80):
+        if check():
+            return
+        time.sleep(.05)
+    raise AssertionError(f"Timed out waiting for {check}")
+
+
+def window(title):
+    return "rofi - " + title in sp.check_output(["xwininfo", "-root", "-tree"], text=True)
+
+
+def keys(*args):
+    sp.run(["xdotool", "key", "--delay", "60", *args], check=True)
+
+
+def menus():
+    rows = [menu.row("first\nother\r\0", "i\n\x1fcon"),
+            menu.row("same", "icon"), menu.row("same", "icon")]
+    output = sp.check_output(["rofi", "-dmenu", "-dump", "-format", "i s"],
+                             input="".join(rows), text=True)
+    assert output.splitlines() == ["0 first other  ", "1 same", "2 same"], repr(output)
+    assert menu.markup("<test> & Co") == "&lt;test&gt; &amp; Co"
+    for status, value in [(1, "0"), (-15, "1"), (0, "-1"), (0, "3"),
+                          (0, ""), (0, "1\n2"), (0, "0x1"), (0, "9" * 5000)]:
+        assert menu.selection(status, value, len(rows)) is None
+    for cancel in [False, True]:
+        proc = sp.Popen([menu.ROFI_DMENU, "-p", "ScanTest", "-format", "i",
+                         "-async-pre-read", "0"], stdin=sp.PIPE, stdout=sp.PIPE, text=True)
+        items = [rows[0]]
+        proc.stdin.write(rows[0])
+        proc.stdin.flush()
+        until(lambda: window("ScanTest"))
+
+        def append():
+            items.extend(rows[1:])
+            proc.stdin.write("".join(rows[1:]))
+            proc.stdin.flush()
+            return False
+
+        def pick():
+            keys("Escape") if cancel else keys("Down", "Down", "Return")
+            return False
+
+        GLib.timeout_add(100, append)
+        GLib.timeout_add(400, pick)
+        assert menu.live_selection(proc, GLib.MainLoop(), items) == (None if cancel else 2)
+    print("Menu encoding, invalid indices, live additions, duplicates and cancel passed")
+
+
+if len(sys.argv) == 1:
+    start()
+else:
+    server = int(Path(f"/tmp/.X{os.environ['DISPLAY'][1:]}-lock").read_text())
+    if (sys.argv[1:] != [os.environ["HOME"]]
+            or Path(f"/proc/{server}/comm").read_text().strip() != "Xvfb"):
+        sys.exit("Run without arguments")
+    menus()

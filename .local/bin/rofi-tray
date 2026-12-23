@@ -1,4 +1,4 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/python3 -IB
 """Tray menus in rofi: one list of every tray app's menu items, plus an
 "Open" entry per app (what a left click does).
 
@@ -8,7 +8,6 @@ only speak XEmbed (the old tray protocol) aren't listed: their menus exist only
 inside the app. Pick with fuzzy search, e.g. "steam exit".
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -16,6 +15,10 @@ import gi
 
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib  # noqa: E402
+
+# Keep isolated mode. Load our helper relative to the Stow link's target.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from rofi_menu import rofi, row  # noqa: E402
 
 WATCHER = ("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
            "org.kde.StatusNotifierWatcher")
@@ -202,14 +205,9 @@ def main():
     choices = list(entries())
     if not choices:
         sys.exit("rofi-tray: no tray apps with menus")
-    rows = "".join(f"{text}\0icon\x1f{icon}\n" for text, icon, _ in choices)
-    picked = subprocess.run(
-        [str(Path(__file__).resolve().parent / "rofi-dmenu"), "-p", "Tray",
-         "-i", "-no-custom", "-show-icons", "-format", "i"],
-        input=rows, capture_output=True, text=True)
-    if picked.returncode != 0 or not picked.stdout.strip():
-        return
-    run(choices[int(picked.stdout)][2])
+    picked = rofi("Tray", [row(text, icon) for text, icon, _ in choices])
+    if picked is not None:
+        run(choices[picked][2])
 
 
 if __name__ == "__main__":

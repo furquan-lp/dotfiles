@@ -1,4 +1,4 @@
-#!/usr/bin/python3 -I
+#!/usr/bin/python3 -IB
 """Wi-Fi menu in rofi, over NetworkManager (libnm).
 
 Top: disconnect the current network, Wi-Fi off, forget a saved network, and
@@ -22,9 +22,12 @@ gi.require_version("Gio", "2.0")
 gi.require_version("NM", "1.0")
 from gi.repository import Gio, GLib, NM  # noqa: E402
 
+# Keep isolated mode. Load our helper relative to the Stow link's target.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from rofi_menu import ROFI_DMENU, live_selection, markup, plain, rofi, row  # noqa: E402
+
 ApFlags = getattr(NM, "80211ApFlags")
 ApSec = getattr(NM, "80211ApSecurityFlags")
-ROFI_DMENU = str(Path(__file__).resolve().parent / "rofi-dmenu")
 ACTIVATE_TIMEOUT_S = 45
 
 client = NM.Client.new(None)
@@ -233,33 +236,20 @@ def disconnect(dev, ssid):
 def notify(text):
     """A desktop notification (dunst in i3), over D-Bus as notify-send does
     (libnotify-bin isn't installed)."""
-    print(f"rofi-wifi: {text}", file=sys.stderr)
+    print(f"rofi-wifi: {plain(text)}", file=sys.stderr)
     try:
         Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
             "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
             "org.freedesktop.Notifications", "Notify",
             GLib.Variant("(susssasa{sv}i)",
-                         ("Wi-Fi", 0, "network-wireless", "Wi-Fi", text, [], {}, -1)),
+                         ("Wi-Fi", 0, "network-wireless", "Wi-Fi", markup(text), [], {}, -1)),
             None, Gio.DBusCallFlags.NONE, 2000, None)
     except GLib.Error:
         pass
 
-def row(text, icon):
-    return f"{text}\0icon\x1f{icon}\n"
-
-
-def rofi(prompt, rows, extra=()):
-    """Show rows; return the picked index or None."""
-    res = subprocess.run([ROFI_DMENU, "-p", prompt, "-i", "-no-custom",
-                          "-show-icons", "-format", "i", *extra],
-                         input="".join(rows), capture_output=True, text=True)
-    if res.returncode != 0 or not res.stdout.strip():
-        return None
-    return int(res.stdout)
-
 
 def ask_password(ssid):
-    res = subprocess.run([ROFI_DMENU, "-p", "Password", "-mesg", ssid,
+    res = subprocess.run([ROFI_DMENU, "-p", "Password", "-mesg", markup(ssid),
                           "-password", "-l", "0"],
                          input="", capture_output=True, text=True)
     return res.stdout.rstrip("\n") if res.returncode == 0 else None
@@ -369,14 +359,11 @@ def main():
     # May fail if NetworkManager scanned moments ago; the cache is fresh then
     dev.request_scan_async(None, lambda d, res, _x: _ignore(d, res), None)
 
-    GLib.child_watch_add(GLib.PRIORITY_DEFAULT, proc.pid,
-                         lambda *_: loop.quit())
-    loop.run()
+    picked = live_selection(proc, loop, actions)
     # handler_disconnect: NM.Device.disconnect() would disconnect the network
     dev.handler_disconnect(handler)
-    picked = proc.stdout.read().strip()
-    if picked.lstrip("-").isdigit() and 0 <= int(picked) < len(actions):
-        actions[int(picked)][1]()
+    if picked is not None:
+        actions[picked][1]()
 
 
 def _ignore(dev, res):
