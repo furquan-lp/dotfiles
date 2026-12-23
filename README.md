@@ -322,13 +322,13 @@ sudo apt install i3 dex snixembed xss-lock picom xwallpaper imagemagick xsetting
 
 Under Cinnamon, `cinnamon-session` reaches `graphical-session.target`, which starts the user units `WantedBy` it (clipmenud, theme-switch, bitday-resume-watch). In i3 nothing does, so:
 
-* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `snixembed`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`. Once the target is up, `i3-session` runs the XDG autostart entries with `dex`: after the target, so that `snixembed` (see [Rofi Launcher](#rofi-launcher)) is already the tray watcher when tray apps start.
+* **`i3-session`** (`.local/bin/`), run once from the i3 config (`exec`, not `exec_always`), passes `DISPLAY`, `XAUTHORITY`, `XDG_CURRENT_DESKTOP` and `XDG_SESSION_TYPE` to systemd and dbus, then starts **`i3-session.target`** (`.config/systemd/user/`), which `BindsTo=graphical-session.target`. That starts the shared units too. Units only for i3 are `WantedBy=i3-session.target`: `picom`, `xsettingsd`, `snixembed`, `csd-clipboard`, `bitday-wallpaper`, `battery-idle-suspend` and `poweralertd`. Once the target is up, `i3-session` runs the XDG autostart entries with `dex`: after the target, so that `snixembed` (see [Rofi Launcher](#rofi-launcher)) is already the tray watcher when tray apps start.
 * It then waits on i3's IPC `shutdown` event and stops `graphical-session.target` when i3 exits (an in-place restart, `$mod+Shift+r`, doesn't count). The user's systemd outlives the X session (the tmux server keeps it alive), so without this the i3-only units would keep running into the next Cinnamon login.
 
 Enable the i3-only units once:
 
 ```sh
-systemctl --user enable picom.service xsettingsd.service snixembed.service bitday-wallpaper.service battery-idle-suspend.service
+systemctl --user enable picom.service xsettingsd.service snixembed.service csd-clipboard.service bitday-wallpaper.service battery-idle-suspend.service
 systemctl --user add-wants i3-session.target poweralertd.service
 ```
 
@@ -482,7 +482,8 @@ dconf write $kb/custom-list "['custom0', 'custom1', 'custom2']"   # replaces the
 
 [clipmenu](https://github.com/cdown/clipmenu) keeps a history of CLIPBOARD only, meaning explicit copies such as Ctrl+C, `"+y` or Ctrl+Shift+C in terminals. PRIMARY (select, then middle-click) is left completely separate, so Neovim's copies to `"*` and normal selecting never land in the history.
 
-* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 1` (keep serving the last copy after its app exits, which i3 has nothing else doing; this only ever owns CLIPBOARD, through `clipserve`, so `clipmenud.service` puts `~/.local/bin` on its PATH), `deduplicate 1`, `cm_dir ~/.local/state` (keeps the history across reboots, unencrypted on disk: run `clipctl disable` before copying secrets, or remove an entry with `clipdel`), `launcher rofi-dmenu` (the themed rofi menu, see [Rofi Launcher](#rofi-launcher)).
+* **`.config/clipmenu/clipmenu.conf`**: `selections clipboard` (don't record PRIMARY), `own_clipboard 0` (history only: when clipmenu took over the clipboard itself, through `clipserve`, it served text alone, so a file copied in Nemo pasted as nothing), `deduplicate 1`, `cm_dir ~/.local/state` (keeps the history across reboots, unencrypted on disk: run `clipctl disable` before copying secrets, or remove an entry with `clipdel`), `launcher rofi-dmenu` (the themed rofi menu, see [Rofi Launcher](#rofi-launcher)).
+* **`csd-clipboard.service`** (i3) runs Cinnamon's clipboard manager, as Cinnamon itself does: GTK and Qt apps hand it their clipboard, in every format, when they quit, so a copy (a file in Nemo included) still pastes after its app is gone. Programs that don't hand over (`xclip`, for one) lose their copy when they exit; it's still in clipmenu's history.
 * **`clipmenu-clip`** (`.local/bin/`) is what **Ctrl+Alt+V** runs. When you pick an entry, clipmenu always puts it into both PRIMARY and CLIPBOARD, with no option to change that, so the wrapper saves PRIMARY and puts it back afterwards (text only). Cancelling the menu leaves everything untouched.
 * **`clipmenud.service`** (`.config/systemd/user/`) runs the daemon with the graphical session, in both Cinnamon and i3. `clipctl disable`/`enable` pauses recording, and `clipdel -d <regex>` deletes entries.
 
