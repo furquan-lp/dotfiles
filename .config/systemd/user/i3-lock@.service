@@ -1,0 +1,14 @@
+[Unit]
+Description=Lock i3 on idle and suspend (logind session %i)
+Documentation=man:xss-lock(1)
+PartOf=i3-session.target
+After=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/xss-lock --session=%i --transfer-sleep-lock -- %h/.local/bin/i3-lock
+# If the watcher crashes mid-lock, let the locker finish before restarting.
+ExitType=cgroup
+Restart=always
+RestartSec=1s

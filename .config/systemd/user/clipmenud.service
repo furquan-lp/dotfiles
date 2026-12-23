@@ -4,6 +4,9 @@ PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
+# clipmenud runs clipserve by name (only with own_clipboard 1, now off), and
+# the user manager's PATH has no ~/.local/bin
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=%h/.local/bin/clipmenud
 Restart=always
 RestartSec=500ms

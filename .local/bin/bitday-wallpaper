@@ -1,0 +1,94 @@
+#!/bin/bash
+# Draw the BitDay wallpaper for the time of day, fading between images, in
+# window managers without a desktop to play bitday-timed.xml (i3).
+#
+#   bitday-wallpaper [IMAGE_DIR]    (default: ~/Pictures/walls/bitday)
+#
+# Follows ~/.config/bitday/schedule.sh, the schedule bitday-timed-xml builds
+# Cinnamon's XML from: each image has faded in by its time, over the FADE
+# seconds before it. Outside fades it sets the image itself with xwallpaper.
+# During a fade it blends the two images with ImageMagick every STEP seconds
+# (about 0.17s of CPU each, written with fast PNG compression to
+# $XDG_RUNTIME_DIR) and sets the blend.
+#
+# It works out what to show from the clock on every pass, and never sleeps
+# longer than 60s between passes, so after a resume (sleep doesn't count
+# time suspended) it catches up within a minute.
+#
+# Run by bitday-wallpaper.service in the i3 session.
+set -euo pipefail
+
+IMAGE_DIR="${1:-$HOME/Pictures/walls/bitday}"
+STEP=15
+OUT="${XDG_RUNTIME_DIR:-/tmp}/bitday-wallpaper.png"
+
+# shellcheck source=SCRIPTDIR/../../.config/bitday/schedule.sh
+source "${XDG_CONFIG_HOME:-$HOME/.config}/bitday/schedule.sh"
+
+secs() { local h=${1%:*} m=${1#*:}; echo $((10#$h * 3600 + 10#$m * 60)); }
+
+n=${#SCHEDULE[@]}
+starts=() files=()
+for entry in "${SCHEDULE[@]}"; do
+  read -r time image <<<"$entry"
+  file="$IMAGE_DIR/$image.png"
+  [[ -f "$file" ]] || { echo "bitday-wallpaper: missing $file" >&2; exit 1; }
+  starts+=("$(secs "$time")") files+=("$file")
+done
+
+# Set what to draw for the current time: $from, or $percent% of the way from
+# $from to $to ($to empty outside fades); and $wait, seconds until it changes.
+plan() {
+  local now i j best=86400 cur=0 into span fade_at
+  now=$(date +%s)
+  now=$(((now - $(date -d 'today 00:00' +%s)) % 86400))
+  # Current image: the one whose time passed most recently, wrapping midnight
+  for ((i = 0; i < n; i++)); do
+    into=$(((now - starts[i] + 86400) % 86400))
+    ((into < best)) && best=$into cur=$i
+  done
+  into=$best
+  j=$(((cur + 1) % n))
+  span=$(((starts[j] - starts[cur] + 86400) % 86400))
+  fade_at=$((span - FADE))
+  if ((into >= fade_at)); then
+    from=${files[cur]} to=${files[j]} percent=$(((into - fade_at) * 100 / FADE))
+    wait=$((span - into < STEP ? span - into : STEP))
+  else
+    from=${files[cur]} to="" percent=0
+    wait=$((fade_at - into))
+  fi
+  ((wait <= 60)) || wait=60
+}
+
+# Wake early on RandR changes. Keep one watcher across frames and let
+# systemd restart us if its X connection is lost.
+exec 3< <(stdbuf -oL xev -root -event randr -1)
+watcher=$!
+trap 'kill "$watcher" 2>/dev/null || true' EXIT
+shown=""
+while :; do
+  plan
+  show="$from|$to|$percent"
+  if [[ "$show" != "$shown" ]]; then
+    if [[ -z "$to" ]]; then
+      xwallpaper --zoom "$from"
+    else
+      # compose:args=P: P% of the second image over the first. Fast PNG
+      # compression: the file only lives until xwallpaper reads it.
+      magick "$from" "$to" -compose blend -define compose:args="$percent" -composite \
+        -define png:compression-level=1 "$OUT.tmp.png"
+      mv -f "$OUT.tmp.png" "$OUT"
+      xwallpaper --zoom "$OUT"
+    fi
+    shown=$show
+  fi
+  if read -r -t "$wait" -u 3; then
+    # A single modeset sends a burst of screen, output and CRTC events.
+    while read -r -t 0.15 -u 3; do :; done
+    shown=""
+  elif (( $? == 1 )); then
+    echo "bitday-wallpaper: RandR watcher exited" >&2
+    exit 1
+  fi
+done

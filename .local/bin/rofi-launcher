@@ -1,9 +1,17 @@
 #!/bin/sh
 
-case "$(gsettings get org.x.apps.portal color-scheme)" in
-  "'prefer-dark'") theme=kanagawa-wave ;;
-  *)              theme=gruvbox-light ;;
+# theme-switch's mode file, as Neovim reads it: the same in every session
+case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch/mode" 2>/dev/null)" in
+  dark) theme=kanagawa-wave ;;
+  *)    theme=gruvbox-light ;;
+esac
+
+# The key that opens the menu also closes it: Super_L in Cinnamon, Super+d in
+# i3, where closing on Super_L would block Super+d and other Super bindings
+case "$XDG_CURRENT_DESKTOP" in
+  i3) super=Super+d ;;
+  *)  super=Super_L ;;
 esac
 
 exec rofi -theme "$theme" -theme-str '@import "compact"' -display-drun Apps \
-  -kb-cancel 'Escape,Control+g,Control+bracketleft,Super_L' "$@"
+  -kb-cancel "Escape,Control+g,Control+bracketleft,$super" "$@"

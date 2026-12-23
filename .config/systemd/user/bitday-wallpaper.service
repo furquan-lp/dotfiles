@@ -1,0 +1,12 @@
+[Unit]
+Description=BitDay timed wallpaper with fades (i3)
+PartOf=i3-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/bitday-wallpaper
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=i3-session.target

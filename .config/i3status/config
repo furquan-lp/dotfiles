@@ -1,0 +1,51 @@
+# i3status for the i3 bar: read-only, shown while Win is held.
+# Icons are Nerd Font glyphs (i3bar only draws text): the bar's font list
+# falls back to DroidSansM Nerd Font Propo for them.
+
+general {
+        colors = true
+        # Mid-tone colours that read on both the dark and the light bar
+        color_good = "#6a9589"
+        color_degraded = "#c0a36e"
+        color_bad = "#c34043"
+        interval = 5
+}
+
+order += "wireless _first_"
+order += "volume master"
+order += "battery all"
+order += "tztime local"
+
+wireless _first_ {
+        format_up = "󰖩  %essid"
+        format_down = "󰖪  offline"
+}
+
+# Volume keys in the i3 config signal i3status to update at once. ALSA's
+# "default" device (PipeWire): "pulse" reads muted 0% until it has connected.
+volume master {
+        device = "default"
+        format = "󰕾  %volume"
+        format_muted = "󰖁  muted"
+}
+
+battery all {
+        # %remaining: time left when discharging, to full when charging
+        format = "%status  %percentage  %remaining"
+        format_down = ""
+        status_bat = "󰁹"
+        status_chr = "󰂄"
+        status_full = "󰁹"
+        status_unk = "󰂑"
+        integer_battery_capacity = true
+        # Percent of the last full charge, not of the design capacity, so a
+        # worn battery shows 100% when full
+        last_full_capacity = true
+        hide_seconds = true
+        threshold_type = "percentage"
+        low_threshold = 10
+}
+
+tztime local {
+        format = "%a %d %b  %H:%M"
+}

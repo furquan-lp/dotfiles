@@ -1,0 +1,257 @@
+#!/usr/bin/python3 -IB
+"""Tray menus in rofi: one list of every tray app's menu items, plus an
+"Open" entry per app (what a left click does).
+
+Reads StatusNotifierItems (the D-Bus tray protocol) from the watcher that
+snixembed.service runs, and their menus over com.canonical.dbusmenu. Apps that
+only speak XEmbed (the old tray protocol) aren't listed: their menus exist only
+inside the app. Pick with fuzzy search, e.g. "steam exit".
+"""
+
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from pathlib import Path
+from time import monotonic
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+# Keep isolated mode. Load our helper relative to the Stow link's target.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from rofi_menu import rofi, row  # noqa: E402
+
+WATCHER = ("org.kde.StatusNotifierWatcher", "/StatusNotifierWatcher",
+           "org.kde.StatusNotifierWatcher")
+ITEM_IFACE = "org.kde.StatusNotifierItem"
+MENU_IFACE = "com.canonical.dbusmenu"
+SEP = "  ›  "
+TIMEOUT_MS = 2000
+SCAN_MS = 300
+MENU_MS = 600
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+
+def call(name, path, iface, method, args=None, reply=None, *,
+         timeout=TIMEOUT_MS, deadline=None):
+    if deadline is not None:
+        timeout = min(SCAN_MS, int((deadline - monotonic()) * 1000))
+        if timeout <= 0:
+            raise TimeoutError
+    return bus.call_sync(name, path, iface, method, args,
+                         GLib.VariantType(reply) if reply else None,
+                         Gio.DBusCallFlags.NO_AUTO_START, timeout, None).unpack()
+
+
+def prop(read, name, path, key):
+    try:
+        return read(name, path, "org.freedesktop.DBus.Properties", "Get",
+                    GLib.Variant("(ss)", (ITEM_IFACE, key)), "(v)")[0]
+    except GLib.Error:
+        return None
+
+
+def registered():
+    """Items as the watcher lists them: "service/object/path", or a bare
+    service with the default path."""
+    try:
+        regs = call(*WATCHER[:2], "org.freedesktop.DBus.Properties", "Get",
+                    GLib.Variant("(ss)", (WATCHER[2],
+                                          "RegisteredStatusNotifierItems")),
+                    "(v)", timeout=SCAN_MS)[0]
+    except GLib.Error:
+        return  # Try direct discovery if the watcher is unavailable.
+    for reg in regs:
+        name, slash, path = reg.partition("/")
+        yield name, (slash + path) if slash else "/StatusNotifierItem"
+
+
+def scanned():
+    """Items found by asking every bus client at the two paths apps use:
+    /StatusNotifierItem (Qt, KDE, most) and /org/ayatana/NotificationItem/<id>
+    (libappindicator: nm-applet, redshift-gtk, Steam). snixembed never fills
+    in RegisteredStatusNotifierItems. All asked at once: some clients never
+    answer, so a client gets SCAN_MS."""
+    names = [n for n in call("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                             "org.freedesktop.DBus", "ListNames",
+                             reply="(as)", timeout=SCAN_MS)[0] if n.startswith(":")]
+    found, pending = [], [0]
+    loop = GLib.MainLoop()
+
+    def done():
+        pending[0] -= 1
+        if pending[0] == 0:
+            loop.quit()
+
+    def on_item(name):
+        def cb(conn, res):
+            try:
+                conn.call_finish(res)
+                found.append((name, "/StatusNotifierItem"))
+            except GLib.Error:
+                pass
+            done()
+        return cb
+
+    def on_ayatana(name):
+        def cb(conn, res):
+            try:
+                xml = conn.call_finish(res).unpack()[0]
+                node = Gio.DBusNodeInfo.new_for_xml(xml)
+                found.extend((name, "/org/ayatana/NotificationItem/" + n.path)
+                             for n in node.nodes)
+            except GLib.Error:
+                pass
+            done()
+        return cb
+
+    for name in names:
+        pending[0] += 2
+        bus.call(name, "/StatusNotifierItem", "org.freedesktop.DBus.Properties",
+                 "Get", GLib.Variant("(ss)", (ITEM_IFACE, "Id")), None,
+                 Gio.DBusCallFlags.NONE, SCAN_MS, None, on_item(name))
+        bus.call(name, "/org/ayatana/NotificationItem",
+                 "org.freedesktop.DBus.Introspectable", "Introspect", None,
+                 None, Gio.DBusCallFlags.NONE, SCAN_MS, None, on_ayatana(name))
+    if pending[0]:
+        loop.run()
+    return found
+
+
+def items():
+    """(bus name, object path) of each tray item."""
+    return list(registered()) or scanned()
+
+
+def label(props):
+    # dbusmenu labels mark mnemonics with "_" ("__" is a literal underscore)
+    return props.get("label", "").replace("__", "\0").replace("_", "") \
+        .replace("\0", "_").strip()
+
+
+def layout(read, name, menu):
+    return read(name, menu, MENU_IFACE, "GetLayout",
+                GLib.Variant("(iias)", (0, -1, [])), "(u(ia{sv}av))")[1]
+
+
+def menu_entries(read, name, menu):
+    """(path of labels, item id) for each clickable menu item, depth first."""
+    # Some apps (Qt) fill menus, or submenus, only when about to be shown
+    try:
+        read(name, menu, MENU_IFACE, "AboutToShow", GLib.Variant("(i)", (0,)))
+    except GLib.Error:
+        pass
+    root = layout(read, name, menu)
+    submenus = []
+
+    def available(props):
+        return (props.get("visible", True) and props.get("enabled", True)
+                and props.get("type") != "separator")
+
+    def find_submenus(node):
+        for child in node[2]:
+            if not available(child[1]):
+                continue
+            if child[1].get("children-display") == "submenu":
+                submenus.append(child[0])
+            find_submenus(child)
+    find_submenus(root)
+    if submenus:
+        try:
+            for sid in submenus:
+                read(name, menu, MENU_IFACE, "AboutToShow",
+                     GLib.Variant("(i)", (sid,)))
+            root = layout(read, name, menu)
+        except (GLib.Error, TimeoutError):
+            pass  # Keep the first layout if a lazy submenu stalls.
+
+    def walk(node, trail):
+        for cid, props, children in node[2]:
+            if not available(props):
+                continue
+            text = label(props)
+            if not text:
+                continue
+            if children:
+                yield from walk((cid, props, children), trail + [text])
+            elif props.get("children-display") != "submenu":
+                if props.get("toggle-type") and props.get("toggle-state") == 1:
+                    text = "✓ " + text
+                yield trail + [text], cid
+    yield from walk(root, [])
+
+
+def app_entries(read, item):
+    name, path = item
+    rows = []
+    if not Gio.dbus_is_name(name) or not GLib.Variant.is_object_path(path):
+        return rows
+    try:
+        # Bind actions to this process, even if the app restarts during selection.
+        if not name.startswith(":"):
+            name = read("org.freedesktop.DBus", "/org/freedesktop/DBus",
+                        "org.freedesktop.DBus", "GetNameOwner",
+                        GLib.Variant("(s)", (name,)), "(s)")[0]
+        app = prop(read, name, path, "Title") or prop(read, name, path, "Id")
+        if not app:
+            return rows
+        icon = prop(read, name, path, "IconName") or ""
+        rows.append((app + SEP + "Open", icon, ("activate", name, path)))
+        menu = prop(read, name, path, "Menu")
+        if menu and menu != "/" and GLib.Variant.is_object_path(menu):
+            for trail, cid in menu_entries(read, name, menu):
+                rows.append((SEP.join([app] + trail), icon, ("click", name, menu, cid)))
+    except (GLib.Error, TimeoutError):
+        pass  # An app may exit or stop replying at any point.
+    return rows
+
+
+def entries():
+    """Query apps concurrently with a shared deadline, preserving watcher order."""
+    found = items()
+    read = partial(call, deadline=monotonic() + MENU_MS / 1000)
+    with ThreadPoolExecutor(max_workers=12) as workers:
+        for rows in workers.map(partial(app_entries, read), found):
+            yield from rows
+
+
+def dispatch(action):
+    kind, name, path, *rest = action
+    if kind == "activate":
+        try:
+            call(name, path, ITEM_IFACE, "Activate", GLib.Variant("(ii)", (0, 0)))
+        except GLib.Error as e:
+            # A timeout may mean the first click already took effect.
+            if not any(e.matches(Gio.dbus_error_quark(), code) for code in
+                       (Gio.DBusError.UNKNOWN_METHOD, Gio.DBusError.NOT_SUPPORTED)):
+                raise
+            # Some apps (Steam's SDL tray) don't implement Activate
+            call(name, path, ITEM_IFACE, "SecondaryActivate",
+                 GLib.Variant("(ii)", (0, 0)))
+    else:
+        call(name, path, MENU_IFACE, "Event",
+             GLib.Variant("(isvu)", (rest[0], "clicked",
+                                     GLib.Variant("i", 0), 0)))
+
+
+def run(action):
+    try:
+        dispatch(action)
+    except GLib.Error as e:
+        print(f"rofi-tray: action failed: {e.message}", file=sys.stderr)
+
+
+def main():
+    choices = list(entries())
+    if not choices:
+        sys.exit("rofi-tray: no tray apps with menus")
+    picked = rofi("Tray", [row(text, icon) for text, icon, _ in choices])
+    if picked is not None:
+        run(choices[picked][2])
+
+
+if __name__ == "__main__":
+    main()

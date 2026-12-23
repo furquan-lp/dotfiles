@@ -1,0 +1,32 @@
+#!/bin/bash
+# Foreground locker for xss-lock. Rofi's keyboard grab prevents i3lock
+# from locking. Only dismiss this user's menus on this X display.
+set -u
+
+locker=
+stop_locker() {
+  if [[ -n $locker ]]; then kill "$locker" 2>/dev/null || true; fi
+  exit 0
+}
+trap stop_locker TERM INT
+
+while :; do
+  if pkill -TERM -x -u "$UID" --env "DISPLAY=$DISPLAY" rofi; then
+    # Give rofi time to close its X connection. i3lock also retries grabs.
+    sleep 0.05
+  fi
+
+  i3lock --nofork --color=1f1f28 &
+  locker=$!
+  # i3lock closes its inherited fd once it has the grabs. Keeping another
+  # copy open here would delay suspend until logind's inhibitor timeout.
+  if [[ -n ${XSS_SLEEP_LOCK_FD:-} ]]; then
+    exec {XSS_SLEEP_LOCK_FD}<&-
+    unset XSS_SLEEP_LOCK_FD
+  fi
+  wait "$locker" && exit 0
+  status=$?
+  locker=
+  echo "i3-lock: i3lock exited with status $status, retrying" >&2
+  sleep 0.5
+done

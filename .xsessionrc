@@ -1,0 +1,10 @@
+# Sourced by Debian's Xsession (/etc/X11/Xsession.d) at the start of every X
+# session LightDM starts, before the session itself, so the whole session
+# inherits what is exported here.
+
+# Qt apps (OpenSnitch) use Qt's GTK3 theme plugin, so they look like GTK apps.
+# Qt picks it by itself under Cinnamon, but doesn't recognise i3 and falls back
+# to its own Fusion style. Plugins: qt5-gtk-platformtheme, qt6-gtk-platformtheme.
+if [ "$XDG_CURRENT_DESKTOP" = i3 ]; then
+  export QT_QPA_PLATFORMTHEME=gtk3
+fi

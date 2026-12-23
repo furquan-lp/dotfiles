@@ -10,7 +10,18 @@ get_primary() { xsel -po 2>/dev/null; printf x; }   # the x keeps trailing newli
 
 saved=$(get_primary)
 # Supply the prompt ourselves so clipmenu's default -l 20 doesn't override the theme.
-CM_LAUNCHER_PASS_DMENU_ARGS=0 clipmenu -p Clipboard "$@" || exit
+# clipmenu-rofi adds Shift+Delete (remove the clip from history), which exits
+# 10: reopen the menu then, on the row the deleted clip was on. Its
+# Ctrl+Shift+Delete (clear the history) exits 11: just close.
+while :; do
+	CM_LAUNCHER="$HOME/.local/bin/clipmenu-rofi" CM_LAUNCHER_PASS_DMENU_ARGS=0 \
+		clipmenu -p Clipboard "$@"
+	status=$?
+	[ "$status" -eq 10 ] || break
+	CLIPMENU_ROW=$(cat "${XDG_RUNTIME_DIR:-/tmp}/clipmenu-rofi.row" 2>/dev/null)
+	export CLIPMENU_ROW
+done
+[ "$status" -eq 0 ] || exit
 
 # clipserve claims the selections in the background; wait (up to 1s) until it has.
 i=0

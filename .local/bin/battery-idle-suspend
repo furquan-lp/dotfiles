@@ -1,0 +1,32 @@
+#!/bin/sh
+# xautolock calls this after an hour idle. Require a discharging system
+# battery and no online external supply, including USB-C and USB PD.
+discharging=0
+for supply in /sys/class/power_supply/*; do
+  [ -d "$supply" ] || continue
+  # Ignore peripherals and empty battery bays.
+  if [ -e "$supply/scope" ]; then
+    read -r scope < "$supply/scope" || exit 0
+    [ "$scope" != Device ] || continue
+  fi
+  if [ -e "$supply/present" ]; then
+    read -r present < "$supply/present" || exit 0
+    [ "$present" = 1 ] || continue
+  fi
+  read -r type < "$supply/type" || exit 0
+  if [ "$type" = Battery ]; then
+    read -r status < "$supply/status" || exit 0
+    case "$status" in
+      Discharging) discharging=1 ;;
+      Full|'Not charging') ;;
+      *) exit 0 ;;
+    esac
+  else
+    # Treat unknown source state conservatively. Some chargers use
+    # nonzero values other than 1 for different charging modes.
+    read -r online < "$supply/online" || exit 0
+    [ "$online" = 0 ] || exit 0
+  fi
+done
+[ "$discharging" = 1 ] || exit 0
+exec systemctl suspend

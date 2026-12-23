@@ -1,0 +1,12 @@
+! i3 colours for dark mode (Kanagawa Wave). theme-switch merges this into the
+! X resources and reloads i3, whose config reads them with set_from_resource.
+i3wm.bg:        #1f1f28
+i3wm.fg:        #dcd7ba
+i3wm.muted:     #727169
+i3wm.focus:     #2d4f67
+i3wm.focus_fg:  #dcd7ba
+i3wm.tab_bg:    #2a2a37
+i3wm.tab_fg:    #c8c093
+i3wm.urgent:    #e82424
+i3wm.bar_bg:    #16161d
+i3wm.bar_sep:   #54546d

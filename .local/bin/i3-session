@@ -1,0 +1,33 @@
+#!/bin/bash
+# Run once from i3's config. The user manager can outlive the X session.
+set -uo pipefail
+
+dbus-update-activation-environment --systemd DISPLAY XAUTHORITY \
+  XDG_CURRENT_DESKTOP XDG_SESSION_TYPE QT_QPA_PLATFORMTHEME
+# Give xss-lock this login's ID without changing the shared environment.
+session=${XDG_SESSION_ID:-$(loginctl show-session self -p Id --value)}
+if [[ -z $session ]] || ! systemctl --user start "i3-lock@$session.service"; then
+  # Keep locking in the X session even if the user manager is unavailable.
+  echo "i3-session: couldn't start supervised locking, starting xss-lock directly" >&2
+  xss-lock --transfer-sleep-lock -- "$HOME/.local/bin/i3-lock" &
+fi
+systemctl --user start i3-session.target
+
+# Wait for snixembed before launching tray apps so rofi-tray can see them.
+dex --autostart --environment i3 &
+
+# Wait across in-place restarts. A lost connection can also mean a crash,
+# so check whether i3 is still there before tearing down its services.
+while :; do
+  event=$(i3-msg -t subscribe '["shutdown"]' 2>/dev/null)
+  if [[ "$event" == *'"restart"'* ]] || { sleep 1; i3-msg -t get_version >/dev/null 2>&1; }; then
+    sleep 1
+    continue
+  fi
+  break
+done
+
+# Other desktops may still need graphical-session.target. Stop just our
+# i3-session.target and let systemd release the shared target when the
+# last graphical session exits.
+systemctl --user stop i3-session.target

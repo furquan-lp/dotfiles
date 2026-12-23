@@ -1,0 +1,13 @@
+[Unit]
+Description=Focus the last window on the current workspace (i3, $mod+Tab)
+PartOf=i3-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/i3-focus-last
+# It exits when i3 restarts in place ($mod+Shift+r): come back and reconnect
+Restart=on-failure
+RestartSec=1s
+
+[Install]
+WantedBy=i3-session.target

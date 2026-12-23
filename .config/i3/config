@@ -1,0 +1,243 @@
+# i3 config (i3 4.25). Based on the stock /etc/i3/config: same layout and
+# bindings, except where noted. See https://i3wm.org/docs/userguide.html
+
+set $mod Mod4
+font pango:Noto Sans 9
+
+# Colours follow light/dark: theme-switch merges kanagawa.Xresources or
+# gruvbox-light.Xresources (next to this file) into the X resources and
+# reloads i3 (a few ms; windows are untouched). Defaults: Kanagawa.
+set_from_resource $bg       i3wm.bg       #1f1f28
+set_from_resource $fg       i3wm.fg       #dcd7ba
+set_from_resource $muted    i3wm.muted    #727169
+set_from_resource $focus    i3wm.focus    #2d4f67
+set_from_resource $focus_fg i3wm.focus_fg #dcd7ba
+set_from_resource $tab_bg   i3wm.tab_bg   #2a2a37
+set_from_resource $tab_fg   i3wm.tab_fg   #c8c093
+set_from_resource $urgent   i3wm.urgent   #e82424
+set_from_resource $bar_bg   i3wm.bar_bg   #16161d
+set_from_resource $bar_sep  i3wm.bar_sep  #54546d
+
+# --- Session -----------------------------------------------------------------
+
+# User services: starts i3-session.target (and graphical-session.target),
+# and stops the i3-only units on exit. Runs the XDG autostart entries
+# (the polkit agent, redshift, ...) with dex, once snixembed's
+# tray watcher is up. Picom is started by picom.service instead (its entry is
+# hidden in ~/.config/autostart, so Cinnamon doesn't start it either).
+exec --no-startup-id ~/.local/bin/i3-session
+
+# i3-session starts i3-lock@.service for suspend and the X screensaver.
+# Lock after 15 minutes idle.
+exec --no-startup-id xset s 900 900
+# Screen off a minute after the lock
+exec --no-startup-id xset dpms 960 960 960
+# Key repeat as in Cinnamon: 500ms delay, every 30ms
+exec --no-startup-id xset r rate 500 33
+# US layout with Right Alt as AltGr and AltGr+4 typing ₹: everything Cinnamon's
+# second layout, English (India, with rupee) (in+eng), adds to US, so no
+# switching is needed
+exec --no-startup-id setxkbmap -layout us -option lv3:ralt_switch,rupeesign:4
+
+# --- Launchers ---------------------------------------------------------------
+
+bindsym $mod+Return exec alacritty
+bindsym $mod+d exec --no-startup-id ~/.local/bin/rofi-launcher -show drun
+bindsym $mod+space exec --no-startup-id ~/.local/bin/rofi-launcher -show window
+bindsym Ctrl+Mod1+v exec --no-startup-id ~/.local/bin/clipmenu-clip
+# Tray apps' menus (Steam, VLC, OpenSnitch, ...) in rofi, so the tray needs no mouse
+bindsym $mod+Shift+t exec --no-startup-id ~/.local/bin/rofi-tray
+# Wi-Fi and Bluetooth menus (rofi-wifi, rofi-bluetooth), in place
+# of nm-applet's and blueman's tray menus
+bindsym $mod+Shift+n exec --no-startup-id ~/.local/bin/rofi-wifi
+bindsym $mod+Shift+b exec --no-startup-id ~/.local/bin/rofi-bluetooth
+# Notifications (dunst): close the newest, close all, bring back the last
+# closed, and the newest's actions (e.g. "Open") in rofi
+bindsym $mod+n exec --no-startup-id dunstctl close
+bindsym $mod+Ctrl+n exec --no-startup-id dunstctl close-all
+bindsym $mod+grave exec --no-startup-id dunstctl history-pop
+bindsym $mod+Shift+grave exec --no-startup-id dunstctl context
+
+# --- Hardware keys -----------------------------------------------------------
+
+set $refresh_i3status killall -SIGUSR1 i3status
+# osd (.local/bin/) makes the change and shows the new level in a dunst popup
+bindsym XF86AudioRaiseVolume exec --no-startup-id ~/.local/bin/osd volume up && $refresh_i3status
+bindsym XF86AudioLowerVolume exec --no-startup-id ~/.local/bin/osd volume down && $refresh_i3status
+bindsym XF86AudioMute exec --no-startup-id ~/.local/bin/osd volume mute && $refresh_i3status
+bindsym XF86AudioMicMute exec --no-startup-id ~/.local/bin/osd mic mute
+bindsym XF86AudioPlay exec --no-startup-id ~/.local/bin/osd media play-pause
+bindsym XF86AudioPause exec --no-startup-id ~/.local/bin/osd media play-pause
+bindsym XF86AudioNext exec --no-startup-id ~/.local/bin/osd media next
+bindsym XF86AudioPrev exec --no-startup-id ~/.local/bin/osd media previous
+bindsym XF86MonBrightnessUp exec --no-startup-id ~/.local/bin/osd brightness up
+bindsym XF86MonBrightnessDown exec --no-startup-id ~/.local/bin/osd brightness down
+
+# --- Windows -----------------------------------------------------------------
+
+# No title bars (tabbed and stacked containers still show titles as tabs). A
+# 1px border in a muted blue marks the focused window, like tmux's active
+# pane; other windows' borders are the Kanagawa background, so they read as a
+# thin gap.
+default_border pixel 1
+# Floating windows: no border, picom's shadow is enough
+default_floating_border none
+# No border at all when a window is alone on its workspace
+hide_edge_borders smart
+
+# Focus moves with the keyboard or a click, not by pointing
+focus_follows_mouse no
+
+# A muted blue for focus (Kanagawa's waveBlue2, rofi's selection colour),
+# quiet enough not to draw the eye; the background colour elsewhere. The
+# indicator (the edge where the next window opens) matches the border.
+# class                 border   backgr.  text      indicator child_border
+client.focused          $focus   $focus   $focus_fg $focus    $focus
+client.focused_inactive $tab_bg  $tab_bg  $tab_fg   $tab_bg   $bar_bg
+client.unfocused        $bg      $bg      $muted    $bg       $bar_bg
+client.urgent           $urgent  $urgent  $bg       $urgent   $urgent
+client.placeholder      $bg      $bg      $tab_fg   $bg       $bg
+client.background       $bg
+
+# Settings windows opened from the Wi-Fi and Bluetooth menus float, centred,
+# rather than taking half the screen in a split
+for_window [class="Nm-connection-editor"] floating enable, move position center
+for_window [class="Blueman-manager"] floating enable, move position center
+
+# Drag floating windows with $mod + left button, resize with the right button
+floating_modifier $mod
+tiling_drag modifier titlebar
+
+# Back to the previously focused window on this workspace (tab, stack, split
+# or floating), like tmux's prefix l / prefix ;. Press again to return.
+# i3-focus-last.service acts on this nop, which i3 reports over IPC.
+bindsym $mod+Tab nop focus-last
+
+bindsym $mod+Shift+q kill
+
+# hjkl as in tmux and Neovim (stock i3 uses jkl;); arrow keys work too
+bindsym $mod+h focus left
+bindsym $mod+j focus down
+bindsym $mod+k focus up
+bindsym $mod+l focus right
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+bindsym $mod+Shift+h move left
+bindsym $mod+Shift+j move down
+bindsym $mod+Shift+k move up
+bindsym $mod+Shift+l move right
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+# Split beside / vertically ($mod+h is focus left now)
+bindsym $mod+b split h
+bindsym $mod+v split v
+
+bindsym $mod+f fullscreen toggle
+
+bindsym $mod+s layout stacking
+bindsym $mod+w layout tabbed
+bindsym $mod+e layout toggle split
+
+bindsym $mod+Shift+space floating toggle
+# Toggle focus between tiled and floating ($mod+space is rofi's window list)
+bindsym $mod+t focus mode_toggle
+
+bindsym $mod+a focus parent
+
+bindsym $mod+Shift+minus move scratchpad
+bindsym $mod+minus scratchpad show
+
+# --- Workspaces --------------------------------------------------------------
+
+set $ws1 "1"
+set $ws2 "2"
+set $ws3 "3"
+set $ws4 "4"
+set $ws5 "5"
+set $ws6 "6"
+set $ws7 "7"
+set $ws8 "8"
+set $ws9 "9"
+set $ws10 "10"
+
+bindsym $mod+1 workspace number $ws1
+bindsym $mod+2 workspace number $ws2
+bindsym $mod+3 workspace number $ws3
+bindsym $mod+4 workspace number $ws4
+bindsym $mod+5 workspace number $ws5
+bindsym $mod+6 workspace number $ws6
+bindsym $mod+7 workspace number $ws7
+bindsym $mod+8 workspace number $ws8
+bindsym $mod+9 workspace number $ws9
+bindsym $mod+0 workspace number $ws10
+
+bindsym $mod+Shift+1 move container to workspace number $ws1
+bindsym $mod+Shift+2 move container to workspace number $ws2
+bindsym $mod+Shift+3 move container to workspace number $ws3
+bindsym $mod+Shift+4 move container to workspace number $ws4
+bindsym $mod+Shift+5 move container to workspace number $ws5
+bindsym $mod+Shift+6 move container to workspace number $ws6
+bindsym $mod+Shift+7 move container to workspace number $ws7
+bindsym $mod+Shift+8 move container to workspace number $ws8
+bindsym $mod+Shift+9 move container to workspace number $ws9
+bindsym $mod+Shift+0 move container to workspace number $ws10
+
+# --- i3 itself ---------------------------------------------------------------
+
+bindsym $mod+Shift+c reload
+bindsym $mod+Shift+r restart
+bindsym $mod+Shift+e exec "i3-nagbar -t warning -m 'Exit i3? This ends the X session.' -B 'Yes, exit i3' 'i3-msg exit'"
+
+mode "resize" {
+        bindsym h resize shrink width 10 px or 10 ppt
+        bindsym j resize grow height 10 px or 10 ppt
+        bindsym k resize shrink height 10 px or 10 ppt
+        bindsym l resize grow width 10 px or 10 ppt
+
+        bindsym Left resize shrink width 10 px or 10 ppt
+        bindsym Down resize grow height 10 px or 10 ppt
+        bindsym Up resize shrink height 10 px or 10 ppt
+        bindsym Right resize grow width 10 px or 10 ppt
+
+        bindsym Return mode "default"
+        bindsym Escape mode "default"
+        bindsym $mod+r mode "default"
+}
+bindsym $mod+r mode "resize"
+
+# Read-only panel: hidden until $mod is held (or an urgent workspace needs
+# attention), like an auto-hiding panel; i3bar can't reveal on mouse hover.
+# What it shows is in ~/.config/i3status/config. Opaque: with i3bar
+# --transparency, tray icons (XEmbed) draw opaque squares on the bar.
+bar {
+        status_command i3status
+        mode hide
+        hidden_state hide
+        modifier $mod
+        position bottom
+        tray_output primary
+        tray_padding 8
+        # Nerd Font for the status icons, Noto Sans for text
+        font pango:Noto Sans, DroidSansM Nerd Font Propo 11
+        padding 4px 10px
+        separator_symbol "  "
+        workspace_min_width 28
+
+        colors {
+                background $bar_bg
+                statusline $fg
+                separator  $bar_sep
+                # class            border   backgr.  text
+                focused_workspace  $focus   $focus   $focus_fg
+                active_workspace   $bar_bg  $bar_bg  $fg
+                inactive_workspace $bar_bg  $bar_bg  $muted
+                urgent_workspace   $urgent  $urgent  $bg
+                binding_mode       $urgent  $urgent  $bg
+        }
+}

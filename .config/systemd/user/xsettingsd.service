@@ -1,0 +1,14 @@
+[Unit]
+Description=XSETTINGS daemon for GTK apps (i3)
+PartOf=i3-session.target
+# theme-switch writes the config it serves
+After=graphical-session.target theme-switch.service
+
+[Service]
+ExecStart=/usr/bin/xsettingsd -c %S/theme-switch/xsettingsd.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=i3-session.target

@@ -1,0 +1,195 @@
+#!/bin/bash
+# Volume, microphone, brightness and media keys with on-screen feedback, as a
+# desktop shows: does the change, then a dunst notification with the new level
+# (glyph, label, percent, progress bar). Each kind has its own stack tag, so
+# repeated presses update one popup instead of stacking new ones. Run by the
+# i3 key bindings.
+#
+#   osd volume up|down|mute   osd mic mute   osd brightness up|down
+#   osd media play-pause|next|previous
+#
+# Glyphs (Nerd Font, as on the bar) rather than icons: Flat Remix's volume
+# icons are white and its brightness icons dark, so one of them is always
+# faint. Text takes the notification's colour in both modes. dunstrc's [osd]
+# rule keeps these out of the history and closes them quickly.
+
+set -uo pipefail
+
+STEP=5
+
+show() {   # show <tag> <text> [percent]
+  local args=(-a osd -u low -h "string:x-dunst-stack-tag:osd-$1")
+  [[ -n "${3:-}" ]] && args+=(-h "int:value:$3")
+  dunstify "${args[@]}" "$2" >/dev/null 2>&1 || true
+}
+
+fail() {
+  echo "osd: $2" >&2
+  show "$1" "$2"
+  exit 1
+}
+
+# Keep rapid key repeats in order through the read, write and final popup.
+serialize() {
+  [[ -n ${XDG_RUNTIME_DIR:-} ]] || fail "$1" "Missing session directory"
+  exec 9>"$XDG_RUNTIME_DIR/osd-$1.lock" || fail "$1" "Cannot open $1 lock"
+  flock -w 2 9 || fail "$1" "Busy $1 control"
+}
+
+# pactl prints one raw value per channel before the first slash. Its rounded
+# percentages lose precision near the limit. Normalize against the loudest
+# channel so a quieter channel stays proportionally quieter.
+FULL=65536
+read_volume() {
+  local output channel
+  local -a channels
+  output=$(LC_ALL=C pactl get-sink-volume "$sink") || return 1
+  [[ $output == 'Volume: '* ]] || return 1
+  IFS=, read -ra channels <<<"${output#Volume: }"
+  levels=()
+  peak=0
+  for channel in "${channels[@]}"; do
+    [[ $channel =~ ^[[:space:]]*[^:]+:[[:space:]]*([0-9]{1,10})[[:space:]]+/ ]] || return 1
+    local value=$((10#${BASH_REMATCH[1]}))
+    levels+=("$value")
+    if (( value > peak )); then peak=$value; fi
+  done
+  (( ${#levels[@]} > 0 ))
+}
+
+volume() {
+  local sink peak target level v mute
+  local -a levels adjusted=()
+  serialize volume
+  sink=$(pactl get-default-sink) && [[ -n $sink ]] || fail volume "No audio output"
+  case "${1:-}" in
+    up|down)
+      read_volume || fail volume "Cannot read volume"
+      local delta=$(( (FULL * STEP + 50) / 100 ))
+      if [[ $1 == down ]]; then delta=$((-delta)); fi
+      target=$((peak + delta))
+      (( target > FULL )) && target=$FULL
+      (( target < 0 )) && target=0
+      for level in "${levels[@]}"; do
+        adjusted+=("$((peak ? (level * target + peak / 2) / peak : target))")
+      done
+      pactl set-sink-volume "$sink" "${adjusted[@]}" || fail volume "Cannot change volume"
+      if [[ $1 == up ]]; then
+        pactl set-sink-mute "$sink" 0 || fail volume "Cannot unmute output"
+      fi ;;
+    mute) pactl set-sink-mute "$sink" toggle || fail volume "Cannot toggle mute" ;;
+    *) return 2 ;;
+  esac
+  read_volume || fail volume "Cannot read volume"
+  v=$(( (peak * 100 + FULL / 2) / FULL ))
+  mute=$(LC_ALL=C pactl get-sink-mute "$sink") || fail volume "Cannot read mute state"
+  case "$mute" in
+    "Mute: yes") show volume "󰖁  Muted" "$v" ;;
+    "Mute: no")
+      local glyph=󰕾
+      (( v < 67 )) && glyph=󰖀
+      (( v < 34 )) && glyph=󰕿
+      show volume "$glyph  Volume  $v%" "$v" ;;
+    *) fail volume "Unknown mute state" ;;
+  esac
+}
+
+mic() {
+  local source mute
+  serialize mic
+  source=$(pactl get-default-source) && [[ -n $source ]] || fail mic "No microphone"
+  pactl set-source-mute "$source" toggle || fail mic "Cannot toggle microphone"
+  mute=$(LC_ALL=C pactl get-source-mute "$source") || fail mic "Cannot read microphone state"
+  case "$mute" in
+    "Mute: yes") show mic "󰍭  Microphone off" ;;
+    "Mute: no") show mic "󰍬  Microphone on" ;;
+    *) fail mic "Unknown microphone state" ;;
+  esac
+}
+
+brightness() {
+  local output
+  serialize brightness
+  case "${1:-}" in
+    up) brightnessctl -c backlight -q set "$STEP%+" ;;
+    # -n: never down to 0 (a black screen)
+    down) brightnessctl -c backlight -q -n set "$STEP%-" ;;
+    *) return 2 ;;
+  esac || fail brightness "Cannot change brightness"
+  output=$(brightnessctl -c backlight -m) || fail brightness "Cannot read brightness"
+  [[ $output =~ ^[^,]+,backlight,[0-9]+,([0-9]{1,2}|100)%,[0-9]+$ ]] ||
+    fail brightness "Unknown brightness"
+  local p=${BASH_REMATCH[1]}
+  show brightness "󰃠  Brightness  $p%" "$p"
+}
+
+media_info() {
+  # One metadata snapshot from the same MPRIS instance that received the key.
+  playerctl -p "$1" -f $'{{status}}\x1f{{title}}\x1f{{artist}}' metadata 2>/dev/null ||
+    playerctl -p "$1" status 2>/dev/null
+}
+
+media() {
+  local players player before info delay status title artist glyph action changed=false
+  local sep=$'\x1f' track
+  case "$1" in
+    play-pause) action="Play/pause" ;;
+    next) action="Next track" ;;
+    previous) action="Previous track" ;;
+    *) return 2 ;;
+  esac
+  serialize media
+  players=$(LC_ALL=C playerctl -l 2>/dev/null) || fail media "Cannot list players"
+  player=${players%%$'\n'*}
+  if [[ -z $player || $player == "No players found" ]]; then
+    fail media "󰝛  No player"
+  fi
+  before=$(media_info "$player")
+  if ! playerctl -p "$player" "$1" 2>/dev/null; then
+    if playerctl -p "$player" status >/dev/null 2>&1; then
+      fail media "$action unavailable"
+    fi
+    fail media "Player unavailable"
+  fi
+
+  # Players can publish the updated status or track after the command returns.
+  for delay in 0.04 0.08 0.16; do
+    sleep "$delay"
+    info=$(media_info "$player") || continue
+    [[ -n $info && $info != "$before" ]] || continue
+    # Status and track metadata can arrive in either order.
+    if [[ $1 == play-pause ]]; then
+      [[ -n $before && ${info%%"$sep"*} != "${before%%"$sep"*}" ]] || continue
+    else
+      # A status-only reply or a cleared title and artist cannot confirm a skip.
+      [[ $before == *"$sep"* && $info == *"$sep"* ]] || continue
+      track=${info#*"$sep"}
+      [[ $track != "$sep" && $track != "${before#*"$sep"}" ]] || continue
+    fi
+    changed=true
+    break
+  done
+  [[ -n $info ]] || fail media "Player status unavailable"
+  if [[ $changed == false ]]; then
+    show media "$action"
+    return
+  fi
+  info=${info//$'\n'/ }
+  info=${info//$'\r'/ }
+  IFS=$sep read -r status title artist <<<"$info"
+  case "$status" in
+    Playing) glyph=󰐊 ;;
+    Paused) glyph=󰏤 ;;
+    Stopped) glyph=󰓛 ;;
+    *) fail media "Player status unavailable" ;;
+  esac
+  show media "$glyph  ${title:-$status}${artist:+  ·  $artist}"
+}
+
+case "${1:-}" in
+  volume) volume "${2:-}" ;;
+  mic) mic ;;
+  brightness) brightness "${2:-}" ;;
+  media) media "${2:-play-pause}" ;;
+  *) echo "Usage: osd volume up|down|mute | mic mute | brightness up|down | media play-pause|next|previous" >&2; exit 2 ;;
+esac

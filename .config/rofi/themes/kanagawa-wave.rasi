@@ -3,7 +3,7 @@
 
 * {
     background:                  #1f1f28;
-    panel-background:            #1f1f28d9;
+    panel-background:            #1f1f28bf;
     foreground:                  #dcd7ba;
     border-color:                #727169;
     alternate-normal-background: #2a2a37;

@@ -1,0 +1,274 @@
+#!/usr/bin/python3 -IB
+"""Bluetooth menu in rofi, over BlueZ's D-Bus API (org.bluez).
+
+Main menu: paired devices, connected first, with their icon, state and battery
+level; picking one connects or disconnects it. Then: scan for new devices
+(listed live while the menu is open; picking one pairs, trusts and connects
+it), remove a paired device, and power on/off.
+
+Pairing prompts (PIN, confirmation) come from blueman-applet, which stays
+running as BlueZ's default agent with its tray icon turned off.
+"""
+
+import struct
+import subprocess
+import sys
+from pathlib import Path
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+# Keep isolated mode. Load our helper relative to the Stow link's target.
+sys.path.append(str(Path(__file__).resolve().parents[1] / "lib"))
+from rofi_menu import ROFI_DMENU, distinct_labels, live_selection, markup, plain, rofi, row  # noqa: E402
+
+BLUEZ = "org.bluez"
+ADAPTER = "org.bluez.Adapter1"
+DEVICE = "org.bluez.Device1"
+BATTERY = "org.bluez.Battery1"
+PROPS = "org.freedesktop.DBus.Properties"
+CONNECT_MS = 30_000  # Connect and Pair wait for the device
+
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+
+
+# --- BlueZ --------------------------------------------------------------------
+
+def call(path, iface, method, args=None, timeout=5000):
+    return bus.call_sync(BLUEZ, path, iface, method, args, None,
+                         Gio.DBusCallFlags.NONE, timeout, None)
+
+
+def set_prop(path, iface, key, value):
+    call(path, PROPS, "Set", GLib.Variant("(ssv)", (iface, key, value)))
+
+
+def objects():
+    return call("/", "org.freedesktop.DBus.ObjectManager",
+                "GetManagedObjects").unpack()[0]
+
+
+def adapter():
+    """(path, properties) of the first adapter, or exit."""
+    for path, ifaces in sorted(objects().items()):
+        if ADAPTER in ifaces:
+            return path, ifaces[ADAPTER]
+    notify("No Bluetooth adapter")
+    sys.exit(1)
+
+
+def devices(adapter_path, paired):
+    """[(path, Device1 properties, battery % or None)] on the adapter."""
+    out = []
+    for path, ifaces in objects().items():
+        dev = ifaces.get(DEVICE)
+        if dev and dev.get("Adapter") == adapter_path \
+                and bool(dev.get("Paired")) == paired:
+            out.append((path, dev, ifaces.get(BATTERY, {}).get("Percentage")))
+    return out
+
+
+def error_text(e):
+    # "GDBus.Error:org.bluez.Error.Failed: br-connection-..." -> the message
+    # (strip_remote_error edits the error in place)
+    Gio.DBusError.strip_remote_error(e)
+    return e.message
+
+
+def unblock():
+    """Lift a soft rfkill block on Bluetooth, as `rfkill unblock bluetooth`
+    does: logind gives the session's user write access to /dev/rfkill."""
+    # struct rfkill_event: idx, type (2 = Bluetooth), op (3 = change all),
+    # soft, hard
+    with open("/dev/rfkill", "wb", buffering=0) as f:
+        f.write(struct.pack("IBBBB", 0, 2, 3, 0, 0))
+
+
+def power(path, props, on):
+    if on and props.get("PowerState") == "off-blocked":
+        try:
+            unblock()
+        except OSError as e:
+            notify(f"Couldn't unblock Bluetooth: {e.strerror}")
+            return False
+        # BlueZ sees the adapter again shortly after the block is lifted
+        for _ in range(20):
+            if adapter()[1].get("PowerState") != "off-blocked":
+                break
+            GLib.usleep(100_000)
+    try:
+        set_prop(path, ADAPTER, "Powered", GLib.Variant("b", on))
+        return True
+    except GLib.Error as e:
+        notify(f"Couldn't turn Bluetooth {'on' if on else 'off'}: "
+               f"{error_text(e)}")
+        return False
+
+
+# --- Interface ----------------------------------------------------------------
+
+def notify(text):
+    """A desktop notification (dunst in i3), over D-Bus as notify-send does
+    (libnotify-bin isn't installed)."""
+    print(f"rofi-bluetooth: {plain(text)}", file=sys.stderr)
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION).call_sync(
+            "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+            "org.freedesktop.Notifications", "Notify",
+            GLib.Variant("(susssasa{sv}i)",
+                         ("Bluetooth", 0, "bluetooth", "Bluetooth", markup(text), [], {}, -1)),
+            None, Gio.DBusCallFlags.NONE, 2000, None)
+    except GLib.Error:
+        pass
+
+
+def device_label(dev, battery):
+    parts = [dev.get("Alias") or dev.get("Name") or dev.get("Address", "?")]
+    if dev.get("Connected"):
+        parts.append("connected")
+    if battery is not None:
+        parts.append(f"{battery}%")
+    return "  ·  ".join(parts)
+
+
+def connect(path, dev):
+    name = dev.get("Alias", "device")
+    try:
+        if dev.get("Connected"):
+            call(path, DEVICE, "Disconnect", timeout=CONNECT_MS)
+            notify(f"Disconnected {name}")
+        else:
+            call(path, DEVICE, "Connect", timeout=CONNECT_MS)
+            notify(f"Connected {name}")
+    except GLib.Error as e:
+        notify(f"{name}: {error_text(e)}")
+
+
+def pair(path, dev):
+    name = dev.get("Alias", "device")
+    try:
+        call(path, DEVICE, "Pair", timeout=CONNECT_MS)
+        set_prop(path, DEVICE, "Trusted", GLib.Variant("b", True))
+        call(path, DEVICE, "Connect", timeout=CONNECT_MS)
+        notify(f"Paired and connected {name}")
+    except GLib.Error as e:
+        notify(f"{name}: {error_text(e)}")
+
+
+def scan(adapter_path):
+    """Discover while rofi is open, appending devices as they're found (rofi
+    reads dmenu input as it arrives). Unnamed devices are skipped."""
+    seen, order = set(), []
+    proc = subprocess.Popen(
+        # -async-pre-read 0: show at once (rofi otherwise waits for 25 lines).
+        # No -no-custom (-only-match): it turns rofi's async reading off.
+        [ROFI_DMENU, "-p", "Scanning", "-i", "-show-icons", "-format", "i",
+         "-async-pre-read", "0"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        text=True)
+
+    def add(path, dev):
+        if path in seen or dev.get("Paired") or "Name" not in dev \
+                or dev.get("Adapter", adapter_path) != adapter_path:
+            return
+        seen.add(path)
+        order.append((path, dev))
+        try:
+            proc.stdin.write(row(dev["Name"], dev.get("Icon", "bluetooth")))
+            proc.stdin.flush()
+        except (BrokenPipeError, ValueError):
+            pass
+
+    for path, dev, _ in devices(adapter_path, paired=False):
+        add(path, dev)
+
+    def on_added(_conn, _sender, _path, _iface, _signal, params):
+        path, ifaces = params.unpack()
+        if DEVICE in ifaces:
+            add(path, ifaces[DEVICE])
+
+    def on_changed(_conn, _sender, path, _iface, _signal, params):
+        iface, changed, _ = params.unpack()
+        # A device found unnamed may get its name later
+        if iface == DEVICE and "Name" in changed and path not in seen:
+            try:
+                dev = call(path, PROPS, "GetAll",
+                           GLib.Variant("(s)", (DEVICE,))).unpack()[0]
+                add(path, dev)
+            except GLib.Error:
+                pass
+
+    subs = [
+        bus.signal_subscribe(BLUEZ, "org.freedesktop.DBus.ObjectManager",
+                             "InterfacesAdded", "/", None,
+                             Gio.DBusSignalFlags.NONE, on_added),
+        bus.signal_subscribe(BLUEZ, PROPS, "PropertiesChanged", None, None,
+                             Gio.DBusSignalFlags.NONE, on_changed),
+    ]
+    try:
+        call(adapter_path, ADAPTER, "SetDiscoveryFilter",
+             GLib.Variant("(a{sv})", ({"Transport": GLib.Variant("s", "auto")},)))
+        call(adapter_path, ADAPTER, "StartDiscovery")
+    except GLib.Error as e:
+        notify(f"Couldn't scan: {error_text(e)}")
+
+    loop = GLib.MainLoop()
+    picked = live_selection(proc, loop, order)
+    for sub in subs:
+        bus.signal_unsubscribe(sub)
+    try:
+        call(adapter_path, ADAPTER, "StopDiscovery")
+    except GLib.Error:
+        pass
+    if picked is not None:
+        pair(*order[picked])
+
+
+def remove(adapter_path):
+    paired = sorted(devices(adapter_path, paired=True),
+                    key=lambda d: d[1].get("Alias", "").lower())
+    labels = distinct_labels((d.get("Alias", "?"), d.get("Address") or path)
+                             for path, d, _ in paired)
+    i = rofi("Remove", [row(label, d.get("Icon", "bluetooth"))
+                        for label, (_, d, _) in zip(labels, paired)])
+    if i is None:
+        return
+    path = paired[i][0]
+    try:
+        call(adapter_path, ADAPTER, "RemoveDevice",
+             GLib.Variant("(o)", (path,)))
+        notify(f"Removed {labels[i]}")
+    except GLib.Error as e:
+        notify(error_text(e))
+
+
+def main():
+    path, props = adapter()
+    if not props.get("Powered"):
+        if rofi("Bluetooth", [row("Turn Bluetooth on", "bluetooth")]) == 0 \
+                and power(path, props, True):
+            main()
+        return
+
+    paired = sorted(devices(path, paired=True),
+                    key=lambda d: (not d[1].get("Connected"),
+                                   d[1].get("Alias", "").lower()))
+    actions = [(row(device_label(d, b), d.get("Icon", "bluetooth")),
+                lambda p=p, d=d: connect(p, d)) for p, d, b in paired]
+    actions += [
+        (row("Scan for new devices", "edit-find"), lambda: scan(path)),
+        (row("Remove a device", "list-remove"), lambda: remove(path)),
+        (row("Turn Bluetooth off", "bluetooth-disabled"),
+         lambda: power(path, props, False)),
+    ]
+    if not paired:
+        del actions[-2]
+    i = rofi("Bluetooth", [r for r, _ in actions])
+    if i is not None:
+        actions[i][1]()
+
+
+if __name__ == "__main__":
+    main()
