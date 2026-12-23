@@ -23,54 +23,103 @@ show() {   # show <tag> <text> [percent]
   dunstify "${args[@]}" "$2" >/dev/null 2>&1 || true
 }
 
-volume_percent() {   # first channel's percent, e.g. 80
-  pactl get-sink-volume @DEFAULT_SINK@ | grep -o -m1 '[0-9]*%' | head -1 | tr -d %
+fail() {
+  echo "osd: $2" >&2
+  show "$1" "$2"
+  exit 1
+}
+
+# Keep rapid key repeats in order through the read, write and final popup.
+serialize() {
+  [[ -n ${XDG_RUNTIME_DIR:-} ]] || fail "$1" "Missing session directory"
+  exec 9>"$XDG_RUNTIME_DIR/osd-$1.lock" || fail "$1" "Cannot open $1 lock"
+  flock -w 2 9 || fail "$1" "Busy $1 control"
+}
+
+# pactl prints one raw value per channel before the first slash. Its rounded
+# percentages lose precision near the limit. Normalize against the loudest
+# channel so a quieter channel stays proportionally quieter.
+FULL=65536
+read_volume() {
+  local output channel
+  local -a channels
+  output=$(LC_ALL=C pactl get-sink-volume "$sink") || return 1
+  [[ $output == 'Volume: '* ]] || return 1
+  IFS=, read -ra channels <<<"${output#Volume: }"
+  levels=()
+  peak=0
+  for channel in "${channels[@]}"; do
+    [[ $channel =~ ^[[:space:]]*[^:]+:[[:space:]]*([0-9]{1,10})[[:space:]]+/ ]] || return 1
+    local value=$((10#${BASH_REMATCH[1]}))
+    levels+=("$value")
+    if (( value > peak )); then peak=$value; fi
+  done
+  (( ${#levels[@]} > 0 ))
 }
 
 volume() {
+  local sink peak target level v mute
+  local -a levels adjusted=()
+  serialize volume
+  sink=$(pactl get-default-sink) && [[ -n $sink ]] || fail volume "No audio output"
   case "${1:-}" in
-    up)
-      # Capped at 100%: pactl +5% would go past it
-      local v; v=$(volume_percent)
-      if (( v + STEP >= 100 )); then
-        pactl set-sink-volume @DEFAULT_SINK@ 100%
-      else
-        pactl set-sink-volume @DEFAULT_SINK@ "+$STEP%"
-      fi
-      pactl set-sink-mute @DEFAULT_SINK@ 0 ;;
-    down) pactl set-sink-volume @DEFAULT_SINK@ "-$STEP%" ;;
-    mute) pactl set-sink-mute @DEFAULT_SINK@ toggle ;;
+    up|down)
+      read_volume || fail volume "Cannot read volume"
+      local delta=$(( (FULL * STEP + 50) / 100 ))
+      if [[ $1 == down ]]; then delta=$((-delta)); fi
+      target=$((peak + delta))
+      (( target > FULL )) && target=$FULL
+      (( target < 0 )) && target=0
+      for level in "${levels[@]}"; do
+        adjusted+=("$((peak ? (level * target + peak / 2) / peak : target))")
+      done
+      pactl set-sink-volume "$sink" "${adjusted[@]}" || fail volume "Cannot change volume"
+      if [[ $1 == up ]]; then
+        pactl set-sink-mute "$sink" 0 || fail volume "Cannot unmute output"
+      fi ;;
+    mute) pactl set-sink-mute "$sink" toggle || fail volume "Cannot toggle mute" ;;
     *) return 2 ;;
   esac
-  local v; v=$(volume_percent)
-  if pactl get-sink-mute @DEFAULT_SINK@ | grep -q yes; then
-    show volume "󰖁  Muted" "$v"
-  else
-    local glyph=󰕾
-    (( v < 67 )) && glyph=󰖀
-    (( v < 34 )) && glyph=󰕿
-    show volume "$glyph  Volume  $v%" "$v"
-  fi
+  read_volume || fail volume "Cannot read volume"
+  v=$(( (peak * 100 + FULL / 2) / FULL ))
+  mute=$(LC_ALL=C pactl get-sink-mute "$sink") || fail volume "Cannot read mute state"
+  case "$mute" in
+    "Mute: yes") show volume "󰖁  Muted" "$v" ;;
+    "Mute: no")
+      local glyph=󰕾
+      (( v < 67 )) && glyph=󰖀
+      (( v < 34 )) && glyph=󰕿
+      show volume "$glyph  Volume  $v%" "$v" ;;
+    *) fail volume "Unknown mute state" ;;
+  esac
 }
 
 mic() {
-  pactl set-source-mute @DEFAULT_SOURCE@ toggle
-  if pactl get-source-mute @DEFAULT_SOURCE@ | grep -q yes; then
-    show mic "󰍭  Microphone off"
-  else
-    show mic "󰍬  Microphone on"
-  fi
+  local source mute
+  serialize mic
+  source=$(pactl get-default-source) && [[ -n $source ]] || fail mic "No microphone"
+  pactl set-source-mute "$source" toggle || fail mic "Cannot toggle microphone"
+  mute=$(LC_ALL=C pactl get-source-mute "$source") || fail mic "Cannot read microphone state"
+  case "$mute" in
+    "Mute: yes") show mic "󰍭  Microphone off" ;;
+    "Mute: no") show mic "󰍬  Microphone on" ;;
+    *) fail mic "Unknown microphone state" ;;
+  esac
 }
 
 brightness() {
+  local output
+  serialize brightness
   case "${1:-}" in
-    up) brightnessctl -q set "$STEP%+" ;;
+    up) brightnessctl -c backlight -q set "$STEP%+" ;;
     # -n: never down to 0 (a black screen)
-    down) brightnessctl -q -n set "$STEP%-" ;;
+    down) brightnessctl -c backlight -q -n set "$STEP%-" ;;
     *) return 2 ;;
-  esac
-  # brightnessctl -m: device,class,current,percent%,max
-  local p; p=$(brightnessctl -m | cut -d, -f4 | tr -d %)
+  esac || fail brightness "Cannot change brightness"
+  output=$(brightnessctl -c backlight -m) || fail brightness "Cannot read brightness"
+  [[ $output =~ ^[^,]+,backlight,[0-9]+,([0-9]{1,2}|100)%,[0-9]+$ ]] ||
+    fail brightness "Unknown brightness"
+  local p=${BASH_REMATCH[1]}
   show brightness "󰃠  Brightness  $p%" "$p"
 }
 
