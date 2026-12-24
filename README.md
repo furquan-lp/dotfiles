@@ -73,7 +73,7 @@ If Neovim is installed at `/usr/bin/nvim`, adjust the `svim` alias or use `SUDO_
 
 ### Colorschemes
 
-The full profile uses Nord on macOS. Elsewhere [`theme.lua`](.config/nvim/lua/theme.lua) watches the [desktop mode file](#desktop-lightdark-switching) and applies `kanagawa-wave` in dark mode or `gruvbox` in light mode. Without a mode file, startup uses dark from 18:00 to 06:00. Choosing a different scheme with `:colorscheme` suspends automatic changes. The minimal profile uses the built-in `default` scheme with a transparent background.
+The full profile uses Nord on macOS. Elsewhere [`theme.lua`](.config/nvim/lua/theme.lua) watches the [desktop mode file](#desktop-lightdark-switching) and applies `kanagawa-wave` in dark mode or `gruvbox` in light mode. Without a mode file, startup uses dark from 18:00 to 06:00. Choosing a different scheme with `:colorscheme` suspends automatic changes. The minimal profile uses the built-in `default` scheme with a transparent background and follows the same mode file. Without one, it uses the background color reported by the terminal.
 
 ### Automatic Behaviors
 

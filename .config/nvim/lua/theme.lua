@@ -62,6 +62,11 @@ local function watch()
 	end)
 end
 
+--- Whether theme-switch has recorded a mode on this machine.
+function M.has_mode()
+	return file_mode() ~= nil
+end
+
 --- Apply the current light/dark colorscheme and follow theme-switch changes.
 --- @param opts? { dark?: string, light?: string } colorscheme for each mode
 function M.setup(opts)

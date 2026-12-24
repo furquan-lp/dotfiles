@@ -194,8 +194,21 @@ end
 
 function SetDefaultTheme()
 	if vim.g.minimal_profile then
-		vim.cmd.colorscheme("default")
-		use_terminal_background()
+		-- Changing 'background' reloads the scheme, so clear the backgrounds
+		-- every time it loads, not just once
+		vim.api.nvim_create_autocmd("ColorScheme", {
+			pattern = "default",
+			callback = use_terminal_background,
+		})
+
+		-- Prefer theme-switch's mode to Neovim's own detection: tmux answers that
+		-- with a cached colour, stale after a switch until the terminal is resized
+		local theme = require("theme")
+		if theme.has_mode() then
+			theme.setup({ dark = "default", light = "default" })
+		else
+			vim.cmd.colorscheme("default")
+		end
 		return
 	end
 
