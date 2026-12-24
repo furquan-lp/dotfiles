@@ -5,7 +5,7 @@ After=graphical-session.target
 
 [Service]
 # Keep the secret agent, with rofi handling the menu and connection feedback.
-# Give only this applet private settings so Cinnamon keeps its preferences.
+# Private settings leave the IceWM tray icon and notifications intact.
 RuntimeDirectory=i3-nm-applet
 Environment=GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME=%t/i3-nm-applet
 ExecStartPre=/usr/bin/gsettings set org.gnome.nm-applet show-applet false

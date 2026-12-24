@@ -1,5 +1,4 @@
-# BitDay wallpaper schedule, sourced by bitday-timed-xml (the GNOME XML that
-# Cinnamon plays) and bitday-wallpaper (which draws it in i3 and IceWM).
+# Shared i3 and IceWM wallpaper schedule, sourced by bitday-wallpaper.
 #
 # Time (HH:MM) by which each image has faded in, in order through the day,
 # set for Bangalore's daylight: sunrise about 05:55 (June) to 06:45 (January),
@@ -7,7 +6,7 @@
 # twilights. BitDay-for-Windows' timings (github.com/ghisvail/
 # gnome-backgrounds-bitday) suit a European summer instead: sunset at 20:00.
 # Names are the image files in the image directory, without .png.
-# shellcheck disable=SC2034  # used by the scripts that source this
+# shellcheck disable=SC2034  # used by bitday-wallpaper
 SCHEDULE=(
   "05:45 01-Early-Morning"    # pre-dawn glow
   "06:15 02-Mid-Morning"      # sunrise

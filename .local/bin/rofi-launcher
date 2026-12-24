@@ -6,12 +6,6 @@ case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch/mode" 2>/dev/nul
   *)    theme=gruvbox-light ;;
 esac
 
-# The key that opens the menu also closes it: Super_L in Cinnamon, Super+d in
-# i3 and IceWM, where Super_L alone would block other Super bindings
-case "$XDG_CURRENT_DESKTOP" in
-  i3|ICEWM) super=Super+d ;;
-  *)  super=Super_L ;;
-esac
-
+# Super+d toggles the application launcher in both sessions.
 exec rofi -theme "$theme" -theme-str '@import "compact"' -display-drun Apps \
-  -kb-cancel "Escape,Control+g,Control+bracketleft,$super" "$@"
+  -kb-cancel "Escape,Control+g,Control+bracketleft,Super+d" "$@"

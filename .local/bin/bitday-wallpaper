@@ -1,12 +1,10 @@
 #!/bin/bash
-# Draw the BitDay wallpaper for the time of day, fading between images, in
-# window managers without a desktop to play bitday-timed.xml (i3 and IceWM).
+# Draw the BitDay wallpaper in i3 and IceWM, fading between images.
 #
 #   bitday-wallpaper [IMAGE_DIR]    (default: ~/Pictures/walls/bitday)
 #
-# Follows ~/.config/bitday/schedule.sh, the schedule bitday-timed-xml builds
-# Cinnamon's XML from: each image has faded in by its time, over the FADE
-# seconds before it. Outside fades it sets the image itself with xwallpaper.
+# Each fade lasts FADE seconds and ends at the time listed in
+# ~/.config/bitday/schedule.sh. Outside fades xwallpaper sets the image directly.
 # During a fade it blends the two images with ImageMagick every STEP seconds
 # (about 0.17s of CPU each, written with fast PNG compression to
 # $XDG_RUNTIME_DIR) and sets the blend.

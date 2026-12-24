@@ -2,7 +2,7 @@
 
 Debian testing on X11 with **i3** for tiling and **IceWM** for floating windows. Both sessions share Rofi, light and dark themes, BitDay wallpapers, notifications, clipboard history and screen locking.
 
-[Setup](#setup) · [System files](#system-files) · [Desktop setup](#desktop-setup) · [i3](#i3-session) · [IceWM](#icewm-session) · [Shared controls](#shared-controls) · [Rofi](#rofi-launcher) · [Clipboard](#clipboard-history-clipmenu) · [Themes](#desktop-lightdark-switching) · [Wallpaper](#wallpaper-bitday) · [Cinnamon](#cinnamon) · [Neovim](#my-neovim-cheatsheet) · [tmux](#my-tmux-cheatsheet)
+[Setup](#setup) · [System files](#system-files) · [Desktop setup](#desktop-setup) · [i3](#i3-session) · [IceWM](#icewm-session) · [Shared controls](#shared-controls) · [Rofi](#rofi-launcher) · [Clipboard](#clipboard-history-clipmenu) · [Themes](#desktop-lightdark-switching) · [Wallpaper](#wallpaper-bitday) · [Neovim](#my-neovim-cheatsheet) · [tmux](#my-tmux-cheatsheet)
 
 ## Setup
 
@@ -13,8 +13,8 @@ GNU Stow links files from `~/dotfiles` into your home directory. The clone comma
 ```sh
 sudo apt install git stow tmux fzf starship git-delta xclip wmctrl xdotool neovim
 git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
-mkdir -p ~/.local/bin ~/.local/lib ~/.local/share/applications ~/.local/share/backgrounds \
-  ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
+mkdir -p ~/.local/bin ~/.local/lib ~/.local/share/applications \
+  ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
   ~/.config/dunst ~/.config/nvim ~/.config/icewm
 cd ~/dotfiles
 stow --simulate --verbose .
@@ -73,7 +73,7 @@ Start with a working X11 login through LightDM, a systemd user session and eithe
 
 ### Packages and fonts
 
-The theme script writes Cinnamon, GNOME and XApp settings in both sessions. Keep their schema packages installed even on a machine without Cinnamon. `cinnamon-settings-daemon` supplies `csd-clipboard`.
+Both sessions use `csd-clipboard` from `cinnamon-settings-daemon` to [keep clipboard contents](#clipboard-history-clipmenu) after an application closes.
 
 ```sh
 sudo apt install i3lock dex snixembed xss-lock picom xwallpaper imagemagick \
@@ -81,8 +81,8 @@ sudo apt install i3lock dex snixembed xss-lock picom xwallpaper imagemagick \
   xautolock upower poweralertd brightnessctl playerctl dunst pulseaudio-utils util-linux \
   network-manager network-manager-applet nm-connection-editor python3-gi gir1.2-glib-2.0 \
   gir1.2-nm-1.0 bluez blueman rofi alacritty xsel cinnamon-settings-daemon \
-  cinnamon-common cinnamon-desktop-data xapps-common gsettings-desktop-schemas \
-  dbus-bin libglib2.0-bin x11-utils x11-xserver-utils x11-xkb-utils procps psmisc \
+  gsettings-desktop-schemas dbus-bin libglib2.0-bin x11-utils x11-xserver-utils \
+  x11-xkb-utils procps psmisc \
   fonts-noto-core fontconfig breeze-cursor-theme qt5-gtk-platformtheme qt6-gtk-platformtheme \
   xdg-utils unzip
 ```
@@ -160,7 +160,7 @@ Check the i3 config with `i3 -C -c ~/.config/i3/config`. After changing unit fil
 
 ## IceWM session
 
-Choose **IceWM Session** in LightDM after [desktop setup](#desktop-setup). The [startup hook](.config/icewm/startup) launches `nemo-desktop` once per login to show desktop icons. Right-click the desktop for Nemo’s context menu.
+Choose **IceWM Session** in LightDM after [desktop setup](#desktop-setup). The [startup hook](.config/icewm/startup) launches `nemo-desktop` once per login to show desktop icons. The [GTK 3 stylesheet](.config/gtk-3.0/gtk.css) adds a shadow to keep icon labels legible against bright wallpapers. Right-click the desktop for Nemo’s context menu.
 
 Press `Super+A` to open the [IceWM menu](.config/icewm/menu). **Applications** opens Rofi. The menu also has a window switcher, terminal, files, volume controls, network and Bluetooth menus, clipboard history and display settings.
 
@@ -198,7 +198,7 @@ The [preferences](.config/icewm/preferences) define window actions and [keys](.c
 
 Both [Orchis themes](#desktop-lightdark-switching) use a dark 32 px title bar with close, minimize and maximize on the left. Grab just **outside** the visible edge of an IceWM frame or just **inside** a GTK header-bar window. Keep `Alpha=1` and Picom enabled. Setting the IceWM border size to zero disables mouse resizing at the edges.
 
-[The Picom shader](.config/picom/icewm-frame.glsl) hides the 5 px resize border while keeping the drop shadow. Windows with this frame retain transparency without background blur. [`.xsessionrc`](.xsessionrc) writes separate GTK resize styles at login. See the [frame and panel checks](docs/icewm-plan.md) for testing and dimensions.
+[The Picom shader](.config/picom/icewm-frame.glsl) hides the 5 px resize border while keeping the drop shadow. Windows with this frame retain transparency without background blur. [`.xsessionrc`](.xsessionrc) writes separate GTK resize styles at login.
 
 ## Shared controls
 
@@ -319,7 +319,7 @@ Install [Orchis](https://github.com/vinceliuice/Orchis-theme) under `~/.themes/`
 
 | Resource | Light | Dark |
 | --- | --- | --- |
-| GTK 3 and Cinnamon | `Orchis-Compact` | `Orchis-Dark-Compact` |
+| GTK 3 | `Orchis-Compact` | `Orchis-Dark-Compact` |
 | GTK 4 CSS source | `Orchis-Light-Compact` | `Orchis-Dark-Compact` |
 | Desktop icons | `Flat-Remix-Black-Light` | `Flat-Remix-Grey-Dark` |
 
@@ -340,7 +340,7 @@ Back up custom `gtk.css`, `gtk-dark.css` and `assets` under `~/.config/gtk-4.0/`
 
 * **Desktop.** IceWM restarts its window manager when the selected palette changes. i3 reloads its [X resources](.config/i3). Dunst reads the generated `~/.config/dunst/dunstrc.d/50-theme.conf`, including the icon theme and Rofi action menu.
 * **GTK and Qt.** The script combines [`base.conf`](.config/xsettingsd/base.conf) with the selected themes in `~/.local/state/theme-switch/xsettingsd.conf` and reloads xsettingsd. IceWM sets GTK window controls on the left. [`.xsessionrc`](.xsessionrc) selects the GTK 3 platform theme for Qt 5 and 6. [`.Xresources`](.Xresources) and xsettingsd specify 105.6 DPI and a 24 px Breeze cursor.
-* **Portals.** The [i3](.config/xdg-desktop-portal/i3-portals.conf) and [IceWM](.config/xdg-desktop-portal/icewm-portals.conf) configurations use the GTK portal by default and GNOME Keyring for secrets. The script updates GNOME and XApp color preferences and `~/.config/gtk-4.0/settings.ini`. Some applications need reopening.
+* **Portals.** The [i3](.config/xdg-desktop-portal/i3-portals.conf) and [IceWM](.config/xdg-desktop-portal/icewm-portals.conf) configurations use the GTK portal by default and GNOME Keyring for secrets. The GTK portal shares the `org.gnome.desktop.interface` color scheme with browsers and libadwaita apps. The script also updates `~/.config/gtk-4.0/settings.ini` for other GTK 4 apps. Some applications need reopening.
 * **Editors and terminals.** Neovim, Rofi and tmux read `~/.local/state/theme-switch/mode`. [Alacritty](.config/alacritty/alacritty.toml) imports the generated `~/.local/state/theme-switch/alacritty.toml` link. Alacritty, i3 and Dunst use Gruvbox Light or Kanagawa. The default tmux server reloads its status colors and refreshes its cached background, which can take about 30 seconds.
 * **XTerm.** On the first interactive XTerm shell in a light or dark period, [`uxterm-setcolor`](.local/bin/uxterm-setcolor) loads the [XTerm palette](.config/X11) and tmux colors using the clock.
 
@@ -356,29 +356,6 @@ unzip -j BitDay-1920x1080.zip '*[0-9][0-9]-*.png' -d ~/Pictures/walls/bitday -x 
 i3 and IceWM share [`bitday-wallpaper`](.local/bin/bitday-wallpaper). Each ten-minute fade ends at the time listed in the schedule. During fades ImageMagick blends images every 15 seconds. Between fades the service checks the clock at least once a minute and leaves the current image in place. Display changes trigger a redraw with `xwallpaper`. After editing the schedule, run `systemctl --user restart bitday-wallpaper.service`.
 
 On Debian, [`.xsessionrc`](.xsessionrc) adds `--nobg` to `icewm-session` so IceWM leaves the wallpaper to BitDay across restarts and theme changes. If you skip BitDay, configure another wallpaper setter for IceWM.
-
-## Cinnamon
-
-Cinnamon uses its own compositor, session actions and wallpaper player. For [theme switching](#desktop-lightdark-switching) and [clipboard history](#clipboard-history-clipmenu), enable `theme-switch.service`, `theme-switch.timer` and `clipmenud.service` as described in [session services](#session-services).
-
-* **Orchis.** Run [`orchis-cinnamon-fix`](.local/bin/orchis-cinnamon-fix) after installing or updating Orchis or Cinnamon to apply light menu, calendar and power applet colors. [`gtk.css`](.config/gtk-3.0/gtk.css) adds a shadow to Nemo desktop icon labels.
-* **Rofi.** Add the [Rofi applet](.local/share/cinnamon/applets/rofi-menu@syedf) in Applets settings. Its Debian logo comes from `desktop-base`. In Keyboard settings, add the custom shortcuts below, replacing `$HOME` with the absolute path to your home directory.
-
-| Shortcut | Command |
-| --- | --- |
-| Left Super | `$HOME/.local/bin/rofi-launcher -show drun` |
-| `Super+Space` | `$HOME/.local/bin/rofi-launcher -show window` |
-| `Ctrl+Alt+V` | `$HOME/.local/bin/clipmenu-clip` |
-
-For [BitDay](#wallpaper-bitday), generate the timed wallpaper for your home directory. [`bitday-timed-xml`](.local/bin/bitday-timed-xml) writes absolute image paths through the Stow link into the [tracked XML](.local/share/backgrounds/bitday-timed.xml). Rerun it after changing the schedule or image directory. Pass the image directory as an argument if you use a different location.
-
-```sh
-bitday-timed-xml
-gsettings set org.cinnamon.desktop.background picture-uri "file://$HOME/.local/share/backgrounds/bitday-timed.xml"
-systemctl --user enable --now bitday-resume-watch.service
-```
-
-The [resume watcher](.local/bin/bitday-resume-watch) refreshes the slideshow after suspend. Its service runs only in Cinnamon.
 
 ## My Neovim cheatsheet
 

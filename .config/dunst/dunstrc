@@ -1,4 +1,4 @@
-# dunst: notifications in i3 (Cinnamon shows its own). See dunst(5).
+# Notifications in i3 and IceWM. See dunst(5).
 # Colours and the icon theme follow light/dark: theme-switch writes
 # ~/.config/dunst/dunstrc.d/50-theme.conf from kanagawa.conf or
 # gruvbox-light.conf (next to this file) and runs dunstctl reload.

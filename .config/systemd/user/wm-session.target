@@ -5,6 +5,6 @@ StopWhenUnneeded=yes
 Wants=graphical-session-pre.target graphical-session.target
 After=graphical-session-pre.target
 # The packaged service requires graphical-session.target. Release it when
-# the last of our window managers exits, even if Cinnamon is still running.
+# the last of our window managers exits.
 Wants=poweralertd.service
 PropagatesStopTo=poweralertd.service

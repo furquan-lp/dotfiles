@@ -67,5 +67,3 @@ else
   apply_from_xrdb
   touch /tmp/.colormode_ran_light
 fi
-gsettings set org.cinnamon.desktop.interface text-scaling-factor 1.2
-gsettings set org.cinnamon.desktop.interface text-scaling-factor 1.1
