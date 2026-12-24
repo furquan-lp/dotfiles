@@ -54,8 +54,8 @@ gnome*color14:      #34e2e2
 gnome*color7:       #d3d7cf
 gnome*color15:      #eeeeec
 
-! Match xsettingsd's cursor and 1.1 text scale (96 * 1.1 dpi) in
-! non-GTK apps such as Alacritty, rofi and XTerm.
+! Use the same cursor and 1.1 text scale (96 * 1.1 dpi) as xsettingsd
+! for non-GTK apps such as Alacritty, rofi and XTerm.
 Xft.dpi:       105.6
 Xft.antialias: 1
 Xft.hinting:   1
