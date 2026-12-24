@@ -9,10 +9,10 @@
 # that don't read the flag: the GTK3, icon and Cinnamon desktop themes (the
 # light one patched by orchis-cinnamon-fix); for plain GTK4 apps on X11
 # (applied at their next launch), gtk-interface-color-scheme; Alacritty's
-# colours; tmux's status theme; i3's border and bar colours; dunst's colours; and a mode file
+# colours; tmux's status theme; i3 and IceWM colours; dunst's colours; and a mode file
 # that Neovim watches.
 #
-# For i3 it also sets org.gnome.desktop.interface (the GTK portal serves its
+# For i3 and IceWM it also sets org.gnome.desktop.interface (the GTK portal serves its
 # color-scheme as the portal flag there) and writes the config that
 # xsettingsd.service serves to GTK apps. Both are harmless under Cinnamon, so
 # everything is set in every session.
@@ -23,7 +23,6 @@ set -euo pipefail
 
 LIGHT_GTK_THEME="Orchis-Compact"
 DARK_GTK_THEME="Orchis-Dark-Compact"
-# -darkPanel: light icons, but panel/tray icons for the (always dark) panel
 LIGHT_ICON_THEME="Flat-Remix-Black-Light"
 DARK_ICON_THEME="Flat-Remix-Grey-Dark"
 # Cinnamon (panel, menus, popups). Orchis' light one keeps the panel dark.
@@ -84,15 +83,22 @@ if command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
     sleep 1; refresh; sleep 31; refresh' || true
 fi
 
-# i3's window border and bar colours: its config reads them from X resources
-# (set_from_resource), so merge the palette and reload i3 (a few ms, windows
-# untouched). Outside i3 the reload just fails; the resources are harmless.
-if command -v xrdb >/dev/null && [ -n "${DISPLAY:-}" ]; then
+# IceWM saves the selection in its writable theme file. Reload only when
+# the palette changes. icewm-session keeps the startup hooks and clients alive.
+if [[ ${XDG_CURRENT_DESKTOP:-} == ICEWM && -n ${DISPLAY:-} ]]; then
+  icewm_dir=${XDG_CONFIG_HOME:-$HOME/.config}/icewm
+  icewm_theme=Orchis/default.theme
+  if [[ $mode == dark ]]; then icewm_theme=Orchis/dark.theme; fi
+  if [[ -f $icewm_dir/themes/$icewm_theme ]] &&
+     ! grep -Fxq "Theme=\"$icewm_theme\"" "$icewm_dir/theme" 2>/dev/null; then
+    icewm -r -t "$icewm_theme" || echo "Could not switch IceWM theme" >&2
+  fi
+elif command -v xrdb >/dev/null && [[ -n ${DISPLAY:-} ]]; then
   xrdb -merge "$I3_CONFIG/$i3_colors.Xresources"
   i3-msg -q reload >/dev/null 2>&1 || true
 fi
 
-# dunst (i3's notifications): its colours and the icon theme, as a drop-in
+# dunst: its colours and the icon theme, as a drop-in
 # next to the tracked dunstrc (~/.config/dunst is a real directory, so this
 # generated file stays out of the repo), then reload a running dunst
 if [[ -f "$DUNST_CONFIG/$i3_colors.conf" ]]; then
@@ -115,10 +121,18 @@ gsettings set org.cinnamon.desktop.interface gtk-theme "$gtk_theme"
 gsettings set org.cinnamon.desktop.interface icon-theme "$icon_theme"
 gsettings set org.cinnamon.theme name "$desktop_theme"
 
-# i3: GTK3 apps get their theme from xsettingsd, which reloads on SIGHUP
+# i3 and IceWM: GTK3 apps get their theme from xsettingsd, which reloads on SIGHUP
 {
   cat "$XSETTINGS_BASE"
-  printf 'Net/ThemeName "%s"\nNet/IconThemeName "%s"\n' "$gtk_theme" "$icon_theme"
+  xicons=$icon_theme
+  if [[ ${XDG_CURRENT_DESKTOP:-} == ICEWM ]]; then
+    echo 'Gtk/DecorationLayout "close,minimize,maximize:"'
+    # Use light status icons on the dark panel, including during the day.
+    if [[ $mode == light && -d $HOME/.local/share/icons/$icon_theme-darkPanel ]]; then
+      xicons=$icon_theme-darkPanel
+    fi
+  fi
+  printf 'Net/ThemeName "%s"\nNet/IconThemeName "%s"\n' "$gtk_theme" "$xicons"
 } >"$STATE_DIR/xsettingsd.conf.tmp"
 mv -f "$STATE_DIR/xsettingsd.conf.tmp" "$STATE_DIR/xsettingsd.conf"
 # --no-block: xsettingsd.service is ordered after theme-switch.service, and

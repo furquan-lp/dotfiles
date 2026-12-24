@@ -1,6 +1,6 @@
 [Unit]
-Description=Suspend after an hour idle on battery (i3)
-PartOf=i3-session.target
+Description=Suspend after an hour idle on battery (i3 and IceWM)
+PartOf=wm-session.target
 After=graphical-session.target
 
 [Service]
@@ -12,4 +12,4 @@ Restart=on-failure
 RestartSec=2s
 
 [Install]
-WantedBy=i3-session.target
+WantedBy=wm-session.target

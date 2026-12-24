@@ -5,5 +5,5 @@ Exec=loginctl lock-session
 Icon=system-lock-screen
 Terminal=false
 StartupNotify=false
-OnlyShowIn=i3;
+OnlyShowIn=i3;ICEWM;
 Keywords=lock;session;

@@ -1,0 +1,203 @@
+#!/bin/bash
+# Build the IceWM theme from Orchis Compact and Flat Remix.
+# Run after updating either theme. Never modify the upstream files.
+set -euo pipefail
+src=${THEMES:-$HOME/.themes}/Orchis-Compact
+remix=${XDG_DATA_HOME:-$HOME/.local/share}/icons
+icons=$remix/Flat-Remix-Black-Light/actions/symbolic
+dir=${XDG_CONFIG_HOME:-$HOME/.config}/icewm/themes
+mkdir -p "$dir"
+tmp=$(mktemp -d "$dir/.orchis.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+# Both compact themes use the same dark header, even over a light GTK body.
+color() {
+  sed -nE "s/^@define-color $1 (#[[:xdigit:]]{6});$/\\1/p" "$src/gtk-3.0/gtk.css"
+}
+active=$(color wm_bg)
+inactive=$(color wm_unfocused_bg)
+: "${active:?Missing Orchis wm_bg}" "${inactive:?Missing Orchis wm_unfocused_bg}"
+
+# Muffin uses the GTK icon theme's 16 px symbolic masks. Both Flat Remix
+# palettes have the same masks. Center them at (15,16) in each 32 px slot.
+title=32
+mkdir "$tmp/icons"
+button_face() {
+  local bg=$1 fg=$2 highlight=$3 output=$4
+  magick -size "${title}x${title}" "xc:$bg" \
+    -fill "rgba(255,255,255,$highlight)" -draw 'circle 14.5,15.5 25,15.5' \
+    \( "$mask" -fill "$fg" -colorize 100 \) -geometry +7+8 -composite \
+    -strip "$output"
+}
+for button in close minimize maximize restore; do
+  gtk-encode-symbolic-svg -o "$tmp/icons" "$icons/window-$button-symbolic.svg" 16x16
+  mask=$tmp/icons/window-$button-symbolic.symbolic.png
+  for state in A I O; do
+    case $state in
+      A) bg=$active   fg='#c0c0c0' highlight=0 ;;
+      I) bg=$inactive fg='#808080' highlight=0 ;;
+      O) bg=$active   fg='#ffffff' highlight=0.10 ;;
+    esac
+    # IceWM reads the pressed face from the lower half of each strip.
+    button_face "$bg" "$fg" "$highlight" "$tmp/icons/up.png"
+    button_face "$bg" '#ffffff' 0.20 "$tmp/icons/down.png"
+    magick "$tmp/icons/up.png" "$tmp/icons/down.png" -append -strip "$tmp/$button$state.png"
+  done
+done
+
+# IceWM sizes menu rows from the icon slot. Keep the glyphs small inside
+# that slot, including IceWM's own named entries (programs, settings, ...).
+# Prefix custom menu icons so the taskbar and application icons keep their size.
+slot=32
+mkdir "$tmp/icons/menu"
+/usr/bin/python3 -IB - "$remix/Flat-Remix-Black-Dark/apps/scalable" "$tmp/icons/menu" "$slot" <<'PY'
+from pathlib import Path
+import sys
+
+import gi
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf
+
+src, dest, slot = Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3])
+icons = {
+    "menu-applications": "distributor-logo-debian",
+    "menu-windows": "preferences-system-windows",
+    "menu-terminal": "Alacritty",
+    "menu-files": "system-file-manager",
+    "menu-sound": "preferences-desktop-sound",
+    "menu-louder": "audio-volume-high",
+    "menu-quieter": "audio-volume-medium",
+    "menu-mute": "audio-volume-muted",
+    "menu-wifi": "network-wireless",
+    "menu-bluetooth": "bluetooth",
+    "menu-tray": "xfce4-systray",
+    "menu-clipboard": "gpaste",
+    "menu-displays": "video-display",
+    "programs": "preferences-desktop-applications",
+    "windows": "preferences-desktop-workspaces",
+    "settings": "preferences-system",
+    "help": "help-browser",
+    "focus": "preferences-desktop-mouse",
+    "pref": "preferences-desktop-tweaks",
+    "themes": "preferences-desktop-theme",
+    "logout": "system-log-out",
+    "lock": "system-lock-screen",
+    "restart": "system-restart",
+    "reboot": "system-reboot",
+    "shutdown": "system-shutdown",
+    "suspend": "system-suspend",
+    "hibernate": "system-hibernate",
+}
+for name, icon in icons.items():
+    glyph = GdkPixbuf.Pixbuf.new_from_file_at_scale(str(src / f"{icon}.svg"), 22, 22, True)
+    canvas = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, True, 8, slot, slot)
+    canvas.fill(0)
+    w, h = glyph.get_width(), glyph.get_height()
+    glyph.copy_area(0, 0, w, h, canvas, (slot - w) // 2, (slot - h) // 2)
+    canvas.savev(str(dest / f"{name}_{slot}x{slot}.png"), "png", [], [])
+PY
+
+# IceWM removes its resize handles at zero width. Alpha 12/255 stays
+# above its shape-mask cutoff (10) and blends into Picom's shadow.
+edge=5
+for state in A I; do
+  for side in T B L R TL TR BL BR; do
+    magick -size "${edge}x${edge}" 'xc:#0000000c' "PNG32:$tmp/frame$state$side.png"
+  done
+done
+
+# IceWM passes premultiplied RGB to Picom. Tint only the background
+# with Orchis gray (#212121), keeping text and icons fully opaque.
+opacity=25
+gray=$(( (33 * opacity + 50) / 100 ))
+alpha=$(( (255 * opacity + 50) / 100 ))
+printf -v panel 'rgba:%02x/%02x/%02x/%02x' "$gray" "$gray" "$gray" "$alpha"
+printf -v panel_png '#%02x%02x%02x%02x' "$gray" "$gray" "$gray" "$alpha"
+mkdir "$tmp/taskbar"
+magick -size 16x24 xc:none -fill "#9a9a9c" -draw "rectangle 6,0 9,23" "PNG32:$tmp/taskbar/desktop.png"
+for part in taskbarbg toolbuttonbg taskbuttonbg taskbuttonactive taskbuttonminimized workspacebuttonbg workspacebuttonactive; do
+  case $part in
+    *active) bg='#436679' ;;
+    *) bg=$panel_png ;;
+  esac
+  magick -size 4x4 "xc:$bg" "PNG32:$tmp/taskbar/$part.png"
+done
+
+for mode in light dark; do
+  # Orchis Compact GTK menus use an 8% overlay of the text color on hover.
+  # Tooltip backgrounds are 90% opaque, with premultiplied RGB as above.
+  if [[ $mode == light ]]; then
+    surface='#f2f2f2' text='#212121' select='#458588'
+    menu='#ffffff' hover='#ededed' tooltip='rgba:2f/2f/2f/e6'
+    file=default.theme
+  else
+    surface='#2c2c2c' text='#ffffff' select='#2d4f67'
+    menu='#3c3c3c' hover='#4c4c4c' tooltip='rgba:17/17/17/e6'
+    file=dark.theme
+  fi
+  cat >"$tmp/$file" <<THEME
+ThemeDescription="Orchis Compact ($mode)"
+Look=flat
+TitleButtonsSupported="xim"
+TitleButtonsLeft="xim"
+TitleButtonsRight=""
+TitleFontNameXft="Noto Sans:size=9:bold"
+TitleBarHeight=$title
+TitleBarJustify=50
+RolloverButtonsSupported=1
+BorderSizeX=$edge
+BorderSizeY=$edge
+DlgBorderSizeX=0
+DlgBorderSizeY=0
+ColorActiveTitleBar="$active"
+ColorNormalTitleBar="$inactive"
+ColorActiveTitleBarText="#ffffff"
+ColorNormalTitleBarText="#c5c5c5"
+MenuFontNameXft="Noto Sans:size=10"
+MenuIconSize=$slot
+ToolTipFontNameXft="Noto Sans:size=9"
+ColorToolTip="$tooltip"
+ColorToolTipText="#ffffff"
+StatusFontNameXft="Noto Sans:size=10"
+QuickSwitchFontNameXft="Noto Sans:size=10"
+LabelFontNameXft="Noto Sans:size=10"
+NormalButtonFontNameXft="Noto Sans:size=10"
+ActiveButtonFontNameXft="Noto Sans:size=10"
+ColorNormalMenu="$menu"
+ColorNormalMenuItemText="$text"
+ColorActiveMenuItem="$hover"
+ColorActiveMenuItemText="$text"
+ColorDisabledMenuItemText="#9e9e9e"
+ColorDialog="$surface"
+ColorLabel="$surface"
+ColorLabelText="$text"
+ColorNormalButton="$surface"
+ColorNormalButtonText="$text"
+ColorQuickSwitch="$surface"
+ColorQuickSwitchActive="$select"
+ColorQuickSwitchText="$text"
+SmallIconSize=32
+ClockFontNameXft="Noto Sans:size=10"
+ApmFontNameXft="Noto Sans:size=10"
+ColorClock="$panel"
+ColorApm="$panel"
+ColorApmText="#ffffff"
+ColorDefaultTaskBar="$panel"
+ColorNormalTaskBarApp="$panel"
+ColorNormalTaskBarAppText="#ffffff"
+ColorActiveTaskBarApp="#436679"
+ColorActiveTaskBarAppText="#ffffff"
+ColorMinimizedTaskBarAppText="#cccccc"
+ColorNormalWorkspaceButton="$panel"
+ColorActiveWorkspaceButton="#436679"
+ColorNormalWorkspaceButtonText="#dedee3"
+ColorActiveWorkspaceButtonText="#ffffff"
+ActiveWorkspaceFontNameXft="Noto Sans:size=10:bold"
+NormalWorkspaceFontNameXft="Noto Sans:size=10"
+ColorClockText="#ffffff"
+THEME
+done
+# Stage the complete set before replacing any installed files.
+mkdir -p "$dir/Orchis/taskbar" "$dir/Orchis/icons"
+mv -f "$tmp"/icons/menu/*.png "$dir/Orchis/icons/"
+mv -f "$tmp"/taskbar/* "$dir/Orchis/taskbar/"
+mv -f "$tmp"/*.{png,theme} "$dir/Orchis/"

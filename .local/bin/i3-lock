@@ -16,11 +16,12 @@ while :; do
     sleep 0.05
   fi
 
-  # Show the wallpaper as it is now (i3lock can't follow later changes). The
-  # color shows if there's no image, and around it on larger screens.
-  image=${XDG_RUNTIME_DIR:-/tmp}/bitday-wallpaper-current
+  # BitDay prepares the padlock image ahead of time. Lock even without it.
   args=(--nofork --color=1f1f28)
-  if [[ -r $image ]]; then args+=(--image="$image"); fi
+  if [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
+    image=$XDG_RUNTIME_DIR/bitday-lock.png
+    if [[ -f $image && -r $image ]]; then args+=(--image="$image"); fi
+  fi
   i3lock "${args[@]}" &
   locker=$!
   # i3lock closes its inherited fd once it has the grabs. Keeping another

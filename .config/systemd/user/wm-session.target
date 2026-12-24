@@ -1,0 +1,10 @@
+[Unit]
+Description=Shared i3 and IceWM desktop services
+Documentation=man:systemd.special(7)
+StopWhenUnneeded=yes
+Wants=graphical-session-pre.target graphical-session.target
+After=graphical-session-pre.target
+# The packaged service requires graphical-session.target. Release it when
+# the last of our window managers exits, even if Cinnamon is still running.
+Wants=poweralertd.service
+PropagatesStopTo=poweralertd.service

@@ -1,12 +1,13 @@
 [Unit]
-Description=picom X compositor (i3)
-PartOf=i3-session.target
+Description=picom X compositor (i3 and IceWM)
+PartOf=wm-session.target
 After=graphical-session.target
 
 [Service]
-ExecStart=/usr/bin/picom
+# wm-session-start exports i3 or ICEWM before starting the shared target.
+ExecStart=/usr/bin/picom --config %h/.config/picom/${XDG_CURRENT_DESKTOP}.conf
 Restart=on-failure
 RestartSec=2s
 
 [Install]
-WantedBy=i3-session.target
+WantedBy=wm-session.target

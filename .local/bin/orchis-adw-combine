@@ -22,7 +22,11 @@ for t in "$LIGHT" "$DARK"; do
   [[ -f "$THEMES/$t/gtk-4.0/gtk.css" ]] || { echo "Missing $THEMES/$t/gtk-4.0/gtk.css" >&2; exit 1; }
 done
 
-mkdir -p "$OUT"
+mkdir -p "$OUT" "$OUT/../gtk-3.0"
+# The first X session after setup will populate this file.
+if [[ ! -e $OUT/../gtk-3.0/icewm-frame.css ]]; then
+  touch "$OUT/../gtk-3.0/icewm-frame.css"
+fi
 tmp="$(mktemp "$OUT/.gtk.css.XXXXXX")"
 trap 'rm -f "$tmp"' EXIT
 {
@@ -33,6 +37,7 @@ trap 'rm -f "$tmp"' EXIT
   cat "$THEMES/$DARK/gtk-4.0/gtk.css"
   echo
   echo "}"
+  echo '@import url("../gtk-3.0/icewm-frame.css");'
 } >"$tmp"
 chmod 644 "$tmp"
 

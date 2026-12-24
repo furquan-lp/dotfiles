@@ -2,9 +2,43 @@
 # session LightDM starts, before the session itself, so the whole session
 # inherits what is exported here.
 
+# BitDay owns the X11 wallpaper. Otherwise icewm-session runs icewmbg
+# again on each WM restart, including the scheduled theme switches.
+case ${STARTUP:-} in
+  /usr/bin/icewm-session|icewm-session) STARTUP="$STARTUP --nobg" ;;
+esac
+
 # Qt apps (OpenSnitch) use Qt's GTK3 theme plugin, so they look like GTK apps.
-# Qt picks it by itself under Cinnamon, but doesn't recognise i3 and falls back
-# to its own Fusion style. Plugins: qt5-gtk-platformtheme, qt6-gtk-platformtheme.
-if [ "$XDG_CURRENT_DESKTOP" = i3 ]; then
-  export QT_QPA_PLATFORMTHEME=gtk3
-fi
+# Cinnamon selects this automatically. i3 and IceWM default to Fusion.
+# Plugins: qt5-gtk-platformtheme, qt6-gtk-platformtheme.
+case "$XDG_CURRENT_DESKTOP" in
+  i3|ICEWM)
+    export QT_QPA_PLATFORMTHEME=gtk3 ;;
+esac
+
+# GTK header bars have their own resize targets. Select them before GTK
+# starts, even when the theme timer is disabled.
+(
+  gtk=${XDG_CONFIG_HOME:-$HOME/.config}/gtk-3.0
+  mkdir -p "$gtk" || exit
+  if [ "$XDG_CURRENT_DESKTOP" = ICEWM ]; then
+    cat <<'CSS'
+/* GTK 3 solid decorations. Match the 42 px Orchis Compact header and body. */
+window.solid-csd:not(.maximized):not(.fullscreen) decoration {
+  padding: 5px;
+  background-image: linear-gradient(to bottom, @wm_bg 47px, @theme_bg_color 47px);
+  box-shadow: none;
+}
+window.solid-csd:not(.maximized):not(.fullscreen) decoration:backdrop {
+  background-image: linear-gradient(to bottom, @wm_unfocused_bg 47px, @theme_bg_color 47px);
+}
+/* GTK 4 tests the area outside the content box for edge drags. */
+window.csd:not(.maximized):not(.fullscreen) {
+  border: 6px solid rgba(0, 0, 0, 0.05);
+  background-clip: padding-box;
+}
+CSS
+  else
+    echo '/* Use the theme default. */'
+  fi >"$gtk/icewm-frame.css"
+)

@@ -1,0 +1,6 @@
+#!/bin/sh
+# Leave other graphical sessions alone.
+systemctl --user stop icewm-session.target
+if [ -n "$XDG_SESSION_ID" ]; then
+  systemctl --user stop "i3-lock@$XDG_SESSION_ID.service"
+fi

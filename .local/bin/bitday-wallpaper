@@ -1,6 +1,6 @@
 #!/bin/bash
 # Draw the BitDay wallpaper for the time of day, fading between images, in
-# window managers without a desktop to play bitday-timed.xml (i3).
+# window managers without a desktop to play bitday-timed.xml (i3 and IceWM).
 #
 #   bitday-wallpaper [IMAGE_DIR]    (default: ~/Pictures/walls/bitday)
 #
@@ -15,16 +15,14 @@
 # longer than 60s between passes, so after a resume (sleep doesn't count
 # time suspended) it catches up within a minute.
 #
-# $XDG_RUNTIME_DIR/bitday-wallpaper-current links to the image on screen, for
-# i3-lock to show.
+# Prepare a separate image for i3-lock so locking never waits for ImageMagick.
 #
-# Run by bitday-wallpaper.service in the i3 session.
+# Run by bitday-wallpaper.service in the shared WM session.
 set -euo pipefail
 
 IMAGE_DIR="${1:-$HOME/Pictures/walls/bitday}"
 STEP=15
 OUT="${XDG_RUNTIME_DIR:-/tmp}/bitday-wallpaper.png"
-CURRENT="${XDG_RUNTIME_DIR:-/tmp}/bitday-wallpaper-current"
 
 # shellcheck source=SCRIPTDIR/../../.config/bitday/schedule.sh
 source "${XDG_CONFIG_HOME:-$HOME/.config}/bitday/schedule.sh"
@@ -65,6 +63,36 @@ plan() {
   ((wait <= 60)) || wait=60
 }
 
+# i3lock takes one PNG for the entire X screen. Fit the wallpaper to each
+# monitor and keep the badge clear of the password indicator in the center.
+lock_image() {
+  [[ -n ${XDG_RUNTIME_DIR:-} ]] || return 1
+  local lock="$XDG_RUNTIME_DIR/bitday-lock.png"
+  local line w h x y
+  local -a screens=()
+  while read -r line; do
+    [[ $line =~ ([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+) ]] || continue
+    read -r w h x y <<<"${BASH_REMATCH[*]:1}"
+    screens+=(
+      '(' -clone 0 -resize "${w}x${h}^" -gravity center -extent "${w}x${h}" +gravity
+        -draw "translate $((w / 2)),$((h / 4))
+          stroke '#ffffff44' stroke-width 1 fill '#16161dea' circle 0,0 43,0
+          scale 1.15,1.15
+          stroke white stroke-width 5 fill none path 'M -10,0 v -7 a 10,10 0 0,1 20,0 v 7'
+          stroke none fill white roundrectangle -16,-4 16,19 5,5
+          fill '#16161d' circle 0,5 3,5 roundrectangle -2,6 2,13 1,1"
+        -repage "+$x+$y" ')'
+    )
+  done < <(xrandr --listactivemonitors)
+  ((${#screens[@]})) || return 1
+
+  # Blur once at quarter size before scaling and drawing the sharp padlocks.
+  # Publish only complete frames, including during a fade.
+  magick "$1" -resize 25% -blur 0x2 -fill '#16161d' -colorize 22% \
+    "${screens[@]}" -delete 0 -background '#1f1f28' -layers merge +repage \
+    -define png:compression-level=1 "PNG24:$lock.tmp" && mv -f "$lock.tmp" "$lock"
+}
+
 # Wake early on RandR changes. Keep one watcher across frames and let
 # systemd restart us if its X connection is lost.
 exec 3< <(stdbuf -oL xev -root -event randr -1)
@@ -75,18 +103,17 @@ while :; do
   plan
   show="$from|$to|$percent"
   if [[ "$show" != "$shown" ]]; then
-    if [[ -z "$to" ]]; then
-      xwallpaper --zoom "$from"
-      ln -sfn "$(realpath "$from")" "$CURRENT"
-    else
+    frame=$from
+    if [[ -n "$to" ]]; then
       # compose:args=P: P% of the second image over the first. Fast PNG
-      # compression: the file only lives until xwallpaper reads it.
+      # compression for the temporary frame shared by both backgrounds.
       magick "$from" "$to" -compose blend -define compose:args="$percent" -composite \
         -define png:compression-level=1 "$OUT.tmp.png"
       mv -f "$OUT.tmp.png" "$OUT"
-      xwallpaper --zoom "$OUT"
-      ln -sfn "$OUT" "$CURRENT"
+      frame=$OUT
     fi
+    xwallpaper --zoom "$frame"
+    lock_image "$frame" || echo "bitday-wallpaper: couldn't update lock image" >&2
     shown=$show
   fi
   if read -r -t "$wait" -u 3; then
