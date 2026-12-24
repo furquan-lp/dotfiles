@@ -100,6 +100,8 @@ client.background       $bg
 # rather than taking half the screen in a split
 for_window [class="Nm-connection-editor"] floating enable, move position center
 for_window [class="Blueman-manager"] floating enable, move position center
+# Nemo's copy/move progress too. It isn't marked as a dialog, so i3 would tile it.
+for_window [class="^Nemo$" title="^File Operations$"] floating enable, move position center
 
 # Drag floating windows with $mod + left button, resize with the right button
 floating_modifier $mod

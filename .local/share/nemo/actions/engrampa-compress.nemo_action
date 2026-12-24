@@ -1,0 +1,8 @@
+[Nemo Action]
+Name=Compress...
+Comment=Create an archive from the selected items
+Exec=engrampa --default-dir=%P --add %F
+Icon-Name=archive-insert
+Selection=notnone
+Extensions=any;
+Dependencies=engrampa;

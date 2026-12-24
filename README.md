@@ -94,7 +94,7 @@ Install either or both desktops. IceWM uses `i3lock` for locking and can run ind
 sudo apt install i3-wm i3status
 
 # IceWM
-sudo apt install --no-install-recommends icewm libgtk-3-bin nemo gir1.2-gtk-3.0 \
+sudo apt install --no-install-recommends icewm libgtk-3-bin nemo engrampa gir1.2-gtk-3.0 \
   gir1.2-gdkpixbuf-2.0 librsvg2-common
 ```
 
