@@ -105,15 +105,19 @@ for state in A I; do
   done
 done
 
-# Cinnamon's Orchis panel uses rgba(33, 33, 33, 0.65). IceWM passes
-# premultiplied RGB to the compositor (33 * 0.65 = 21, or 0x15).
-panel='rgba:15/15/15/a6'
+# IceWM passes premultiplied RGB to Picom. Tint only the background
+# with Orchis gray (#212121), keeping text and icons fully opaque.
+opacity=25
+gray=$(( (33 * opacity + 50) / 100 ))
+alpha=$(( (255 * opacity + 50) / 100 ))
+printf -v panel 'rgba:%02x/%02x/%02x/%02x' "$gray" "$gray" "$gray" "$alpha"
+printf -v panel_png '#%02x%02x%02x%02x' "$gray" "$gray" "$gray" "$alpha"
 mkdir "$tmp/taskbar"
 magick -size 16x24 xc:none -fill "#9a9a9c" -draw "rectangle 6,0 9,23" "PNG32:$tmp/taskbar/desktop.png"
 for part in taskbarbg toolbuttonbg taskbuttonbg taskbuttonactive taskbuttonminimized workspacebuttonbg workspacebuttonactive; do
   case $part in
     *active) bg='#436679' ;;
-    *) bg='#151515a6' ;;
+    *) bg=$panel_png ;;
   esac
   magick -size 4x4 "xc:$bg" "PNG32:$tmp/taskbar/$part.png"
 done
