@@ -30,7 +30,9 @@ The [Orchis generator](../.local/bin/orchis-icewm) sets both [border dimensions]
 
 The [IceWM profile](../.config/picom/ICEWM.conf) uses a 22 px shadow radius at 23% opacity. The X offset of −22 centers the shadow horizontally. The Y offset of −10 shifts it 12 px down. These settings apply to all Picom shadows in this session.
 
-Firefox draws its own title bar. When `_NET_WM_OPAQUE_REGION` starts at `5, 5`, the shader hides the GTK margin around the browser. Maximized Firefox reports `0, 0` and keeps its full content area. Picom disables background blur for these Firefox windows and for IceWM-framed windows that use Alacritty or report opaque content starting at `0, 0`. Otherwise the transparent resize strip can show a blurred copy of the window underneath.
+Picom disables background blur for windows with the IceWM frame extents `5, 5, 37, 5`. This keeps the transparent resize strip clear even when an app omits its opaque region, as IceWM’s WindowList does. Translucent content inside this frame stays transparent without blur. The panel and Rofi keep their blur because they have no such frame.
+
+Firefox draws its own title bar. When `_NET_WM_OPAQUE_REGION` starts at `5, 5`, Picom disables background blur and the shader hides the GTK margin around the browser. Maximized Firefox reports `0, 0` and keeps its full content area.
 
 GTK applications with their own title bars handle the pointer themselves. [Xsession](../.xsessionrc) sets 5 px of padding around GTK 3 solid decorations, matching the 42 px Orchis Compact header and the current body color. GTK 4 uses a translucent 6 px CSS border. The session restores normal theme behavior on i3 and Cinnamon login.
 
@@ -45,6 +47,7 @@ Tested in IceWM 4.1.0 on isolated X displays with Picom and the installed Orchis
 | Check | Observed result |
 | --- | --- |
 | Overlap Alacritty and Firefox | Neither window showed a painted resize strip. Right-edge and corner drags worked in both. |
+| Open WindowList with Ctrl+Alt+Esc over a checkerboard, then reveal the panel and launch Rofi | The checkerboard stayed sharp under the 5 px resize edges and blurred behind the panel and Rofi. |
 | Drag the right edge of xterm | The 1 px frame worked only on its one pixel. The 5 px frame worked at offsets 0, 2 and 4 from the client edge. |
 | Drag each of four edges and four corners | Each edge changed one dimension. Each corner changed both. |
 | Maximize and restore | `_NET_FRAME_EXTENTS` changed from `5, 5, 37, 5` to `0, 0, 32, 0` and back. |
