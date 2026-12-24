@@ -208,7 +208,7 @@ If [`i3-lock@.service`](.config/systemd/user/i3-lock@.service) cannot start, the
 
 [`i3-lock`](.local/bin/i3-lock) dismisses the user’s Rofi menus on the current display, passes the sleep inhibitor to `i3lock` and retries locker failures. The inhibitor has a timeout. A persistent keyboard or pointer grab can still delay locking beyond that timeout.
 
-The lock screen shows the [BitDay](#wallpaper-bitday) image that was on screen when it locked and keeps it until unlock. `i3lock` doesn’t scale images, so a larger display shows a plain color around it. If the current wallpaper link is missing or unreadable, the screen uses a solid color.
+In both i3 and IceWM, each monitor shows a white padlock above the password indicator on a blurred, dimmed [BitDay](#wallpaper-bitday) background. The wallpaper service prepares `$XDG_RUNTIME_DIR/bitday-lock.png` whenever the wallpaper or display layout changes, so locking never waits for ImageMagick. `i3lock` keeps that image until unlock. If the image is unavailable, it locks with a solid dark background.
 
 ### Compositor (Picom)
 
