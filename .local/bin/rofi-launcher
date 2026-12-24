@@ -7,9 +7,9 @@ case "$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/theme-switch/mode" 2>/dev/nul
 esac
 
 # The key that opens the menu also closes it: Super_L in Cinnamon, Super+d in
-# i3, where closing on Super_L would block Super+d and other Super bindings
+# i3 and IceWM, where Super_L alone would block other Super bindings
 case "$XDG_CURRENT_DESKTOP" in
-  i3) super=Super+d ;;
+  i3|ICEWM) super=Super+d ;;
   *)  super=Super_L ;;
 esac
 

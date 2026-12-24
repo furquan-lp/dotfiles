@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=xapp-sn-watcher
+Exec=/usr/lib/x86_64-linux-gnu/xapps/xapp-sn-watcher
+# snixembed provides the StatusNotifierWatcher in both sessions.
+NotShowIn=ICEWM;i3;

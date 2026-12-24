@@ -134,7 +134,10 @@ alias xcopy='xclip -selection clipboard'
 alias codex='codex --no-daemon'
 
 #export VIMINIT='let $MYVIMRC="~/.config/vim/vimrc" | source $MYVIMRC'
-export XAUTHORITY="$XDG_RUNTIME_DIR"/Xauthority
+# Keep LightDM's authority path. A runtime file is only used if it exists.
+if [[ -z ${XAUTHORITY:-} && -n ${XDG_RUNTIME_DIR:-} && -r $XDG_RUNTIME_DIR/Xauthority ]]; then
+    export XAUTHORITY="$XDG_RUNTIME_DIR/Xauthority"
+fi
 ##export GRADLE_USER_HOME=~/.local/share/gradle
 ##export FLYCTL_INSTALL="/home/syed-f/.fly"
 ##export PATH="$FLYCTL_INSTALL/bin:$PATH"

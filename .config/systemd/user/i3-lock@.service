@@ -1,7 +1,7 @@
 [Unit]
-Description=Lock i3 on idle and suspend (logind session %i)
+Description=Lock i3 or IceWM on idle and suspend (logind session %i)
 Documentation=man:xss-lock(1)
-PartOf=i3-session.target
+PartOf=wm-session.target
 After=graphical-session.target
 StartLimitIntervalSec=0
 

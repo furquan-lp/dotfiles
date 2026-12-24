@@ -1,0 +1,41 @@
+#!/usr/bin/python3 -IB
+"""A transient calendar directly above the IceWM clock."""
+import gi
+
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk, Gdk
+
+display = Gdk.Display.get_default()
+seat = display.get_default_seat()
+_, x, y = seat.get_pointer().get_position()
+area = display.get_monitor_at_point(x, y).get_workarea()
+
+popup = Gtk.Window(type=Gtk.WindowType.POPUP)
+popup.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
+popup.set_title("IceWM calendar")
+popup.set_border_width(8)
+calendar = Gtk.Calendar()
+popup.add(calendar)
+calendar.show()
+size = popup.get_preferred_size()[1]
+popup.move(max(area.x, min(x - size.width // 2, area.x + area.width - size.width - 6)),
+           area.y + area.height - size.height - 6)
+
+
+def dismiss_outside(window, event):
+    if not (0 <= event.x < window.get_allocated_width()
+            and 0 <= event.y < window.get_allocated_height()):
+        window.destroy()
+        return True
+    return False
+
+
+popup.connect("button-press-event", dismiss_outside)
+popup.connect("key-press-event", lambda w, e: w.destroy() if e.keyval == Gdk.KEY_Escape else False)
+popup.connect("destroy", Gtk.main_quit)
+popup.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+popup.show()
+calendar.grab_focus()
+if seat.grab(popup.get_window(), Gdk.SeatCapabilities.ALL, True) == Gdk.GrabStatus.SUCCESS:
+    Gtk.main()
+    seat.ungrab()

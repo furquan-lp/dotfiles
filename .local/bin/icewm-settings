@@ -1,0 +1,10 @@
+#!/bin/sh
+# Open the native desktop menu at the button, then its Settings submenu
+# (immediately above Logout). Send keys only to the visible IceWM menu.
+set -eu
+root=$(LC_ALL=C xwininfo -root -int | awk '/Window id:/ {print $4}')
+xdotool click --window "${root:?}" 3
+menu=$(timeout 1 xdotool search --sync --onlyvisible --name '^IceMenu$' | head -1)
+if [ -n "$menu" ] && xprop -id "$menu" WM_CLASS | grep -q '"icemenu", "IceWM"'; then
+    xdotool key --window "$menu" End Up Right
+fi

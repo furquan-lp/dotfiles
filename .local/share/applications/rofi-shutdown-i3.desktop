@@ -5,5 +5,5 @@ Exec=sh -c "\\$HOME/.local/bin/rofi-confirm 'Shut down?' systemctl poweroff"
 Icon=system-shutdown
 Terminal=false
 StartupNotify=false
-OnlyShowIn=i3;
+OnlyShowIn=i3;ICEWM;
 Keywords=shutdown;power off;

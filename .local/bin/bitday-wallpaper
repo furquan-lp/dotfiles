@@ -1,6 +1,6 @@
 #!/bin/bash
 # Draw the BitDay wallpaper for the time of day, fading between images, in
-# window managers without a desktop to play bitday-timed.xml (i3).
+# window managers without a desktop to play bitday-timed.xml (i3 and IceWM).
 #
 #   bitday-wallpaper [IMAGE_DIR]    (default: ~/Pictures/walls/bitday)
 #
@@ -18,7 +18,7 @@
 # $XDG_RUNTIME_DIR/bitday-wallpaper-current links to the image on screen, for
 # i3-lock to show.
 #
-# Run by bitday-wallpaper.service in the i3 session.
+# Run by bitday-wallpaper.service in the shared WM session.
 set -euo pipefail
 
 IMAGE_DIR="${1:-$HOME/Pictures/walls/bitday}"

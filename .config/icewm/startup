@@ -1,0 +1,7 @@
+#!/bin/bash
+# icewm-session runs this once per login. WM restarts skip it.
+xset s 900 900
+xset dpms 960 960 960
+xset r rate 500 33
+setxkbmap -layout us -option lv3:ralt_switch,rupeesign:4
+exec "$HOME/.local/bin/wm-session-start" ICEWM

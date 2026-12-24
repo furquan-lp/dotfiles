@@ -1,0 +1,133 @@
+#!/bin/bash
+# Build the IceWM theme from Orchis Compact and Flat Remix.
+# Run after updating either theme. Never modify the upstream files.
+set -euo pipefail
+src=${THEMES:-$HOME/.themes}/Orchis-Compact
+icons=${XDG_DATA_HOME:-$HOME/.local/share}/icons/Flat-Remix-Black-Light/actions/symbolic
+dir=${XDG_CONFIG_HOME:-$HOME/.config}/icewm/themes
+mkdir -p "$dir"
+tmp=$(mktemp -d "$dir/.orchis.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+# Both compact themes use the same dark header, even over a light GTK body.
+color() {
+  sed -nE "s/^@define-color $1 (#[[:xdigit:]]{6});$/\\1/p" "$src/gtk-3.0/gtk.css"
+}
+active=$(color wm_bg)
+inactive=$(color wm_unfocused_bg)
+: "${active:?Missing Orchis wm_bg}" "${inactive:?Missing Orchis wm_unfocused_bg}"
+
+# Muffin uses the GTK icon theme's 16 px symbolic masks. Both Flat Remix
+# palettes have the same masks. Center them at (15,16) in each 32 px slot.
+title=32
+mkdir "$tmp/icons"
+button_face() {
+  local bg=$1 fg=$2 highlight=$3 output=$4
+  magick -size "${title}x${title}" "xc:$bg" \
+    -fill "rgba(255,255,255,$highlight)" -draw 'circle 14.5,15.5 25,15.5' \
+    \( "$mask" -fill "$fg" -colorize 100 \) -geometry +7+8 -composite \
+    -strip "$output"
+}
+for button in close minimize maximize restore; do
+  gtk-encode-symbolic-svg -o "$tmp/icons" "$icons/window-$button-symbolic.svg" 16x16
+  mask=$tmp/icons/window-$button-symbolic.symbolic.png
+  for state in A I O; do
+    case $state in
+      A) bg=$active   fg='#c0c0c0' highlight=0 ;;
+      I) bg=$inactive fg='#808080' highlight=0 ;;
+      O) bg=$active   fg='#ffffff' highlight=0.10 ;;
+    esac
+    # IceWM reads the pressed face from the lower half of each strip.
+    button_face "$bg" "$fg" "$highlight" "$tmp/icons/up.png"
+    button_face "$bg" '#ffffff' 0.20 "$tmp/icons/down.png"
+    magick "$tmp/icons/up.png" "$tmp/icons/down.png" -append -strip "$tmp/$button$state.png"
+  done
+done
+
+# IceWM removes its resize handles at zero width. Alpha 12/255 stays
+# above its shape-mask cutoff (10) and blends into Picom's shadow.
+edge=5
+for state in A I; do
+  for side in T B L R TL TR BL BR; do
+    magick -size "${edge}x${edge}" 'xc:#0000000c' "PNG32:$tmp/frame$state$side.png"
+  done
+done
+
+mkdir "$tmp/taskbar"
+magick -size 16x24 xc:none -fill "#9a9a9c" -draw "rectangle 6,0 9,23" "PNG32:$tmp/taskbar/desktop.png"
+for part in taskbarbg toolbuttonbg taskbuttonbg taskbuttonactive taskbuttonminimized workspacebuttonbg workspacebuttonactive; do
+  case $part in
+    *active) bg='#436679' ;;
+    *) bg='#1b1b1e' ;;
+  esac
+  magick -size 4x4 "xc:$bg" "PNG32:$tmp/taskbar/$part.png"
+done
+
+for mode in light dark; do
+  if [[ $mode == light ]]; then
+    menu='#f2f2f2' text='#212121' select='#458588'
+    file=default.theme
+  else
+    menu='#2c2c2c' text='#ffffff' select='#2d4f67'
+    file=dark.theme
+  fi
+  cat >"$tmp/$file" <<THEME
+ThemeDescription="Orchis Compact ($mode)"
+Look=flat
+TitleButtonsSupported="xim"
+TitleButtonsLeft="xim"
+TitleButtonsRight=""
+TitleFontNameXft="Noto Sans:size=9:bold"
+TitleBarHeight=$title
+TitleBarJustify=50
+RolloverButtonsSupported=1
+BorderSizeX=$edge
+BorderSizeY=$edge
+DlgBorderSizeX=0
+DlgBorderSizeY=0
+ColorActiveTitleBar="$active"
+ColorNormalTitleBar="$inactive"
+ColorActiveTitleBarText="#ffffff"
+ColorNormalTitleBarText="#c5c5c5"
+MenuFontNameXft="Noto Sans:size=10"
+StatusFontNameXft="Noto Sans:size=10"
+QuickSwitchFontNameXft="Noto Sans:size=10"
+LabelFontNameXft="Noto Sans:size=10"
+NormalButtonFontNameXft="Noto Sans:size=10"
+ActiveButtonFontNameXft="Noto Sans:size=10"
+ColorNormalMenu="$menu"
+ColorNormalMenuItemText="$text"
+ColorActiveMenuItem="$select"
+ColorActiveMenuItemText="#ffffff"
+ColorDialog="$menu"
+ColorLabel="$menu"
+ColorLabelText="$text"
+ColorNormalButton="$menu"
+ColorNormalButtonText="$text"
+ColorQuickSwitch="$menu"
+ColorQuickSwitchActive="$select"
+ColorQuickSwitchText="$text"
+SmallIconSize=32
+ClockFontNameXft="Noto Sans:size=10"
+ApmFontNameXft="Noto Sans:size=10"
+ColorClock="#1b1b1e"
+ColorApm="#1b1b1e"
+ColorApmText="#ffffff"
+ColorDefaultTaskBar="#1b1b1e"
+ColorNormalTaskBarApp="#1b1b1e"
+ColorNormalTaskBarAppText="#ffffff"
+ColorActiveTaskBarApp="#436679"
+ColorActiveTaskBarAppText="#ffffff"
+ColorMinimizedTaskBarAppText="#cccccc"
+ColorNormalWorkspaceButton="#1b1b1e"
+ColorActiveWorkspaceButton="#436679"
+ColorNormalWorkspaceButtonText="#adadb2"
+ColorActiveWorkspaceButtonText="#ffffff"
+ActiveWorkspaceFontNameXft="Noto Sans:size=10:bold"
+NormalWorkspaceFontNameXft="Noto Sans:size=10"
+ColorClockText="#ffffff"
+THEME
+done
+# Stage the complete set before replacing any installed files.
+mkdir -p "$dir/Orchis/taskbar"
+mv -f "$tmp"/taskbar/* "$dir/Orchis/taskbar/"
+mv -f "$tmp"/*.{png,theme} "$dir/Orchis/"

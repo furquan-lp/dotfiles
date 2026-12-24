@@ -1,6 +1,6 @@
 [Unit]
-Description=BitDay timed wallpaper with fades (i3)
-PartOf=i3-session.target
+Description=BitDay timed wallpaper with fades (i3 and IceWM)
+PartOf=wm-session.target
 After=graphical-session.target
 
 [Service]
@@ -9,4 +9,4 @@ Restart=on-failure
 RestartSec=5s
 
 [Install]
-WantedBy=i3-session.target
+WantedBy=wm-session.target

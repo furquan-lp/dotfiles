@@ -1,5 +1,6 @@
 [Unit]
 Description=Redraw the BitDay timed wallpaper after resume
+ConditionEnvironment=XDG_CURRENT_DESKTOP=X-Cinnamon
 PartOf=graphical-session.target
 After=graphical-session.target
 

@@ -1,14 +1,3 @@
 [Unit]
 Description=i3 session
-Documentation=man:systemd.special(7)
-# Starting this starts graphical-session.target, and with it every unit
-# WantedBy it (clipmenud, theme-switch, ...), as cinnamon-session.target does
-# under Cinnamon. Units only for i3 are WantedBy this target instead.
-# Cinnamon explicitly stops the shared target on logout. That must not
-# tear down i3 (especially its lock watcher) on another display.
-Wants=graphical-session.target
-# The packaged service Requires the shared target, keeping it alive even
-# after the last desktop exits unless we release it too.
-PropagatesStopTo=poweralertd.service
-Wants=graphical-session-pre.target
-After=graphical-session-pre.target
+Wants=wm-session.target

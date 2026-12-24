@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Log Out
+Exec=icesh logout
+Icon=system-log-out
+Terminal=false
+StartupNotify=false
+OnlyShowIn=ICEWM;
+Keywords=logout;sign out;exit;session;

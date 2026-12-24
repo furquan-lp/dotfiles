@@ -1,0 +1,25 @@
+key "Super+Return" alacritty
+key "Super+d" ~/.local/bin/rofi-launcher -show drun
+key "Super+space" ~/.local/bin/rofi-launcher -show window
+key "Ctrl+Alt+v" ~/.local/bin/clipmenu-clip
+key "Super+Shift+t" ~/.local/bin/rofi-tray
+key "Super+Shift+n" ~/.local/bin/rofi-wifi
+key "Super+Shift+b" ~/.local/bin/rofi-bluetooth
+key "Super+n" dunstctl close
+key "Super+Ctrl+n" dunstctl close-all
+key "Super+grave" dunstctl history-pop
+key "Super+Shift+grave" dunstctl context
+key "Super+l" loginctl lock-session
+key "Super+Shift+e" icesh logout
+key "Super+Shift+q" icesh -f close
+key "Super+Shift+r" icesh restart
+key "XF86AudioRaiseVolume" ~/.local/bin/osd volume up
+key "XF86AudioLowerVolume" ~/.local/bin/osd volume down
+key "XF86AudioMute" ~/.local/bin/osd volume mute
+key "XF86AudioMicMute" ~/.local/bin/osd mic mute
+key "XF86AudioPlay" ~/.local/bin/osd media play-pause
+key "XF86AudioPause" ~/.local/bin/osd media play-pause
+key "XF86AudioNext" ~/.local/bin/osd media next
+key "XF86AudioPrev" ~/.local/bin/osd media previous
+key "XF86MonBrightnessUp" ~/.local/bin/osd brightness up
+key "XF86MonBrightnessDown" ~/.local/bin/osd brightness down

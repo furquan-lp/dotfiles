@@ -1,0 +1,3 @@
+prog Firefox firefox gtk-launch firefox
+prog Files ~/.local/share/icons/Flat-Remix-Black-Dark/apps/scalable/system-file-manager.svg nemo
+prog Settings ~/.local/share/icons/Flat-Remix-Black-Dark/apps/scalable/preferences-system.svg ~/.local/bin/icewm-settings

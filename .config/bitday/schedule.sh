@@ -1,5 +1,5 @@
 # BitDay wallpaper schedule, sourced by bitday-timed-xml (the GNOME XML that
-# Cinnamon plays) and bitday-wallpaper (which draws it in i3).
+# Cinnamon plays) and bitday-wallpaper (which draws it in i3 and IceWM).
 #
 # Time (HH:MM) by which each image has faded in, in order through the day,
 # set for Bangalore's daylight: sunrise about 05:55 (June) to 06:45 (January),

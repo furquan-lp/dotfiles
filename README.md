@@ -2,11 +2,11 @@
 
 [![Neovim setup showing the mini.files explorer, inline color previews, split editing, floating editor, inline Git blame, AI selection transform, definition preview, and a labeled statusline with mode, Git branch, diff summary, LSP clients, file path, file type, encoding, line endings, buffer size, and line:column](docs/images/neovim-overview.png)](docs/images/neovim-overview.png)
 
-[Setup](#setup) · [Neovim](#my-neovim-cheatsheet) · [System files](#system-files) · [i3 shortcuts](#config) · [Themes](#desktop-lightdark-switching) · [Wallpaper](#wallpaper-bitday) · [Rofi](#rofi-launcher) · [Clipboard](#clipboard-history-clipmenu) · [tmux](#my-tmux-cheatsheet)
+[Setup](#setup) · [Neovim](#my-neovim-cheatsheet) · [System files](#system-files) · [i3 shortcuts](#config) · [IceWM](#icewm-session) · [Themes](#desktop-lightdark-switching) · [Wallpaper](#wallpaper-bitday) · [Rofi](#rofi-launcher) · [Clipboard](#clipboard-history-clipmenu) · [tmux](#my-tmux-cheatsheet)
 
 ## Setup
 
-These dotfiles target Debian testing with Bash and i3 on X11. GNU Stow links the checkout into `$HOME`. Review [`.gitconfig`](.gitconfig) for the Git identity and credential username and [`.bashrc`](.bashrc) for machine-specific paths, especially `PNPM_HOME` and `XAUTHORITY`.
+These dotfiles target Debian testing with Bash, i3 and IceWM on X11. GNU Stow links the checkout into `$HOME`. Review [`.gitconfig`](.gitconfig) for the Git identity and credential username and [`.bashrc`](.bashrc) for machine-specific paths, especially `PNPM_HOME` and `XAUTHORITY`.
 
 ### Link the dotfiles
 
@@ -17,7 +17,7 @@ sudo apt install git stow tmux fzf starship git-delta xclip wmctrl xdotool
 git clone git@github.com:furquan-lp/dotfiles.git ~/dotfiles
 mkdir -p ~/.local/bin ~/.local/lib ~/.local/share/applications ~/.local/share/backgrounds \
   ~/.local/share/cinnamon/applets ~/.config/systemd/user ~/.config/gtk-3.0 ~/.config/autostart \
-  ~/.config/dunst ~/.config/nvim
+  ~/.config/dunst ~/.config/nvim ~/.config/icewm
 cd ~/dotfiles
 stow --simulate --verbose .
 ```
@@ -29,7 +29,7 @@ Check the preview for conflicts such as an existing `~/.bashrc` and for untracke
 1. Install [Neovim and its tools](#profiles) and the [i3 packages and fonts](#i3-session).
 2. Review and install the [system files](#system-files) you want on this machine.
 3. Set up [theme switching](#desktop-lightdark-switching), [BitDay images](#wallpaper-bitday), [clipboard history](#clipboard-history-clipmenu) and the [Rofi menus](#rofi-launcher).
-4. Enable the [i3 services](#session-services). Select **i3** in LightDM and run the [installation checks](#installation-checks).
+4. Enable the [session services](#session-services). In LightDM select **i3** for tiling or set up [IceWM](#icewm-session) for floating windows.
 
 ### Bash and Git
 
@@ -300,14 +300,11 @@ systemctl --user daemon-reload
 systemctl --user enable picom.service xsettingsd.service snixembed.service \
   csd-clipboard.service i3-focus-last.service i3-nm-applet.service \
   bitday-wallpaper.service battery-idle-suspend.service
-systemctl --user add-wants i3-session.target poweralertd.service
 ```
 
-[`i3-session`](.local/bin/i3-session) runs once at login. It exports the display and session environment to systemd and D-Bus, starts the [lock watcher](#locking) and activates [`i3-session.target`](.config/systemd/user/i3-session.target). Once `snixembed` is ready, `dex` runs XDG autostart entries, including `mate-polkit` for admin authentication.
+[`wm-session-start`](.local/bin/wm-session-start) exports the display and desktop to systemd and D-Bus, starts the [lock watcher](#locking) and activates the selected session target. Once the tray watcher is ready, `dex` runs XDG autostart entries including `mate-polkit` for authentication.
 
-The i3 target requests `graphical-session.target` for shared services such as `clipmenud` and `theme-switch`. On logout, i3 stops its own target and releases `poweralertd`. Using `add-wants` above keeps battery alerts specific to i3. Systemd stops the shared target when no session needs it.
-
-A user’s concurrent desktops share the systemd environment and D-Bus. Cinnamon explicitly stops the shared target on exit, which can interrupt shared services and poweralertd. The i3 lock watcher and other i3-only units stay up.
+Both [i3](.config/systemd/user/i3-session.target) and [IceWM](.config/systemd/user/icewm-session.target) request [`wm-session.target`](.config/systemd/user/wm-session.target). It pulls in the compositor, GTK settings, battery alerts, wallpaper, clipboard persistence and `graphical-session.target` for clipmenud and theme switching. The last WM to log out releases these services. Both sessions use snixembed for tray icons. The i3 IPC helper and hidden network applet stay specific to i3. Cinnamon and these WMs share a user bus, so prefer separate logins over simultaneous sessions as the same user.
 
 ### Installation checks
 
@@ -351,7 +348,7 @@ systemd-inhibit --list
 
 Choose **Lock Screen** in Rofi or run `loginctl lock-session`. `xss-lock` also handles suspend and the X screensaver, set to 15 minutes of inactivity. The screen powers down after 16 minutes idle.
 
-At login, `i3-session` starts [`i3-lock@.service`](.config/systemd/user/i3-lock@.service) with the logind session ID. The unit needs no separate enable step. If the service cannot start, the script launches `xss-lock` directly. Systemd restarts a failed watcher after any surviving locker exits.
+At login, `wm-session-start` starts [`i3-lock@.service`](.config/systemd/user/i3-lock@.service) with the logind session ID. The unit needs no separate enable step. If the service cannot start, the script launches `xss-lock` directly. Systemd restarts a failed watcher after any surviving locker exits.
 
 [`i3-lock`](.local/bin/i3-lock) dismisses the user’s Rofi menus on the current display, passes the sleep inhibitor to `i3lock` and retries locker failures. The inhibitor has a timeout. A persistent keyboard or pointer grab can still delay locking beyond that timeout.
 
@@ -361,7 +358,7 @@ The lock screen shows the [BitDay](#wallpaper-bitday) image that was on screen w
 
 [`picom.conf`](.config/picom/picom.conf) enables GLX, vsync, shadows, fades and blur behind translucent windows. Rofi uses 12 px corners, dunst and GTK menus use 9 px. Menus and tooltips appear immediately. Picom skips shadows on the bar, fullscreen and hidden windows, and windows with GTK client-side decorations. Firefox popups keep their own styling.
 
-`picom.service` starts the compositor. [`picom.desktop`](.config/autostart/picom.desktop) disables the separate XDG autostart entry.
+[`picom.service`](.config/systemd/user/picom.service) selects a profile using the desktop name exported by `wm-session-start`. The [i3 profile](.config/picom/i3.conf) links to the shared defaults. The [IceWM profile](.config/picom/ICEWM.conf) includes those defaults and sets a softer shadow 12 px below the window. [`picom.desktop`](.config/autostart/picom.desktop) disables the separate XDG autostart entry.
 
 ### Notifications (dunst)
 
@@ -389,6 +386,54 @@ D-Bus starts dunst on demand. [`dunstrc`](.config/dunst/dunstrc) displays up to 
 
 After an hour idle, `xautolock` runs [`battery-idle-suspend`](.local/bin/battery-idle-suspend). It requires a discharging system battery and no online external supply, including USB-C, USB PD and wireless chargers. Peripheral batteries are ignored. Unknown power states skip suspend. Unplugging after an idle check on AC does not immediately trigger suspend.
 
+## IceWM session
+
+Select **IceWM Session** in LightDM. IceWM manages floating windows and four workspaces. IceWM supplies the bottom panel and tray. Press Super+D for Rofi or right-click the desktop and choose **Applications** from the [mouse menu](.config/icewm/menu). Fullscreen hides the panel. For example, press Alt+Enter in fullscreen Alacritty to return to a window.
+
+| Action | Control |
+| --- | --- |
+| Open apps, switch windows, clipboard, network, Bluetooth and tray menus | [Shared Rofi shortcuts](#rofi-launcher) |
+| Move or resize | Drag the title bar to move. Super+left-drag moves from inside a window. Super+right-drag near a corner resizes. |
+| Resize with just the mouse | Drag any edge or corner of a restored window. Grab just outside its visible edge for an IceWM title bar, or just inside for a GTK header bar. |
+| Keyboard resize | Alt+F8, arrows, Enter. The title-bar menu's **Size** command also expects arrows. |
+| Half screen, maximize, restore | Super+Left/Right, Super+Up, Super+Down |
+| Change workspace | Click a workspace number, scroll over the switcher or press Super+1–4. Add Shift to take the window along. |
+| Fullscreen, close, lock | Super+F, Alt+F4, Super+L |
+| Restart IceWM, log out | Super+Shift+R, Super+Shift+E |
+
+[Preferences](.config/icewm/preferences) contain window actions. [Keys](.config/icewm/keys) launch programs, including the same notification and hardware controls as i3. The [toolbar](.config/icewm/toolbar) opens Firefox, Nemo and [IceWM Settings](.local/bin/icewm-settings). Click a grouped application icon to choose a window. The desktop menu includes volume controls.
+
+Four workspace numbers follow the three shortcuts, before the grouped applications. A blue highlight marks the active workspace. IceWM handles the tray and battery percentage. Click the clock for a [popup calendar](.local/bin/icewm-calendar). Escape or an outside click dismisses it. The far-right strip shows the desktop.
+
+### Install alongside i3
+
+Use the [shared session packages](#i3-session), [Orchis and Flat Remix themes](#desktop-lightdark-switching) and [user services](#session-services). Create the IceWM directory **before** Stow so generated themes, state and history stay outside the checkout. On Debian testing run the following from the checkout before the first IceWM login.
+
+```sh
+sudo apt install --no-install-recommends icewm libgtk-3-bin nemo xdotool gir1.2-gtk-3.0
+mkdir -p ~/.config/icewm
+stow --simulate --verbose .
+stow .
+~/.local/bin/orchis-icewm
+systemctl --user daemon-reload
+```
+
+[orchis-icewm](.local/bin/orchis-icewm) builds native pixmaps from Orchis Compact frame colors and the Flat Remix symbolic window icons used by Cinnamon. Both palettes have dark 32 px title bars with close, minimize and maximize on the left. GTK header bars follow the same button order through xsettingsd.
+
+Floating windows with Orchis title bars have a 5 px mouse target around the frame. A [Picom shader](.config/picom/icewm-frame.glsl) hides the frame tint while keeping the shadow visible. Keep `Alpha=1` and the compositor enabled. Setting both border sizes to zero disables IceWM’s resize handles. [Xsession](.xsessionrc) sets the resize area for GTK header bars separately. Reopen GTK applications after changing that stylesheet. See the [resize tests](docs/icewm-plan.md) for details.
+
+Rerun `orchis-adw-combine` after updating the GTK 4 stylesheet generator. After updating Orchis, rerun both generators and restart IceWM with Super+Shift+R. After updating Flat Remix, rerun `orchis-icewm` and restart IceWM. The [theme timer](#desktop-lightdark-switching) changes menus and applications, restarting only the WM when its theme changes.
+
+[Startup](.config/icewm/startup) sets the keyboard and idle timers, then starts [the session target](.config/systemd/user/icewm-session.target). IceWM owns the XEmbed tray. The [snixembed service](.config/systemd/user/snixembed.service) supplies the watcher used by Rofi. The [shutdown hook](.config/icewm/shutdown) stops the target on logout. Check the session with the following commands.
+
+```sh
+systemctl --user is-active icewm-session.target wm-session.target snixembed.service "i3-lock@$XDG_SESSION_ID.service"
+systemctl --user --failed
+journalctl --user -b -u snixembed -u theme-switch
+```
+
+To switch back, log out and choose **i3** or **Cinnamon** in LightDM. To restore stock IceWM, move `~/.config/icewm` to a backup outside the Stow checkout while logged out of IceWM. Stow will recreate its links on the next run. Keep the shared services enabled for i3.
+
 ## Desktop Light/Dark Switching
 
 [`theme-switch`](.local/bin/theme-switch) runs at login and at 06:00 and 18:00 local time. `theme-switch auto` selects dark from 18:00 to 06:00. Use `theme-switch light` or `theme-switch dark` to override it until the next automatic run.
@@ -402,6 +447,8 @@ Install the GTK and icon themes separately. The following names match the script
 | Icons | `Flat-Remix-Black-Light` | `Flat-Remix-Grey-Dark` |
 | i3 and Alacritty | Gruvbox Light | Kanagawa |
 
+For daytime tray icons on IceWM’s dark panel, also install `Flat-Remix-Black-Light-darkPanel`.
+
 Put the Orchis directories in `~/.themes/` and the icon themes in `~/.local/share/icons/`. [`orchis-adw-combine`](.local/bin/orchis-adw-combine) regenerates `gtk.css`, `gtk-dark.css` and the `assets` link under `~/.config/gtk-4.0/`. Back up custom files there before running it. After installing or updating Orchis, run the helper from a graphical session.
 
 ```sh
@@ -413,7 +460,7 @@ systemctl --user enable --now theme-switch.timer theme-switch.service
 `theme-switch` writes `dark` or `light` to `~/.local/state/theme-switch/mode` for Neovim, Rofi and tmux. It also updates the desktop settings and generated files below.
 
 * **Cinnamon desktop theme** (the same Orchis names; the light one needs `orchis-cinnamon-fix`).
-* **GTK and portals.** [`i3-portals.conf`](.config/xdg-desktop-portal/i3-portals.conf) selects the GTK portal. The script updates the GNOME and XApp color-scheme settings and writes `gtk-interface-color-scheme` to `~/.config/gtk-4.0/settings.ini`. Some GTK 4 applications read this only at launch.
+* **GTK and portals.** [`i3-portals.conf`](.config/xdg-desktop-portal/i3-portals.conf) selects the GTK portal. IceWM uses the same portal configuration. The script updates the GNOME and XApp color-scheme settings and writes `gtk-interface-color-scheme` to `~/.config/gtk-4.0/settings.ini`. Some GTK 4 applications read this only at launch.
 * **X settings.** The script combines [`base.conf`](.config/xsettingsd/base.conf) with the GTK and icon theme names in `~/.local/state/theme-switch/xsettingsd.conf` and reloads xsettingsd. The base config and [`.Xresources`](.Xresources) both specify 105.6 DPI and a 24 px Breeze cursor. Rerun `theme-switch` after editing `base.conf`.
 * **i3 and dunst.** The script merges the [i3 palette](.config/i3) into X resources, reloads i3 and generates `~/.config/dunst/dunstrc.d/50-theme.conf` from the [dunst palettes](.config/dunst). This file also sets the icon theme and the path to `rofi-dmenu`. A running dunst reloads it.
 * **`orchis-cinnamon-fix`** patches the light Orchis Cinnamon themes for Cinnamon 6.6, whose menu, calendar and power applets use style classes Orchis doesn't style ([Orchis#583](https://github.com/vinceliuice/Orchis-theme/issues/583)). For those, Cinnamon falls back to its default stylesheet, which is dark-only: the menu sidebar and highlights come out dark and the calendar and battery text white-on-white. The script appends, between marker comments, the default rules for those classes without their colours (copied from `/usr/share/cinnamon/theme/cinnamon.css` when it runs) plus colours from Orchis' light palette.
@@ -440,14 +487,16 @@ mkdir -p ~/Pictures/walls/bitday
 unzip -j BitDay-1920x1080.zip '1920x1080/*' -d ~/Pictures/walls/bitday
 ```
 
-**i3** uses [`bitday-wallpaper`](.local/bin/bitday-wallpaper), enabled with the other [session services](#session-services). It sets the image with `xwallpaper` and blends frames with ImageMagick 7 every 15 seconds during a fade. It checks the clock at least once a minute while awake and redraws after RandR display changes. After editing the schedule in i3, run `systemctl --user restart bitday-wallpaper.service`.
+**i3 and IceWM** use [`bitday-wallpaper`](.local/bin/bitday-wallpaper), enabled with the other [session services](#session-services). It sets the image with `xwallpaper` and blends frames with ImageMagick 7 every 15 seconds during a fade. It checks the clock at least once a minute while awake and redraws after RandR display changes. After editing the schedule in either session, run `systemctl --user restart bitday-wallpaper.service`.
+
+On Debian, [.xsessionrc](.xsessionrc) adds `--nobg` to `icewm-session` so `icewmbg` cannot clear BitDay’s wallpaper during a restart or theme change. For sessions started without that flag, `SupportSemitransparency=0` in the [IceWM preferences](.config/icewm/preferences) preserves the wallpaper reference Picom reads from `_XROOTPMAP_ID`.
 
 For Cinnamon, rerun `bitday-timed-xml` after schedule changes.
 
 **Cinnamon** plays `.local/share/backgrounds/bitday-timed.xml`, a GNOME timed-slideshow XML, natively in `csd-background`.
 
 * **`bitday-timed-xml`** (`.local/bin/`) generates the XML from the schedule, so don't edit the XML. It then makes `csd-background` reload it. It works around a bug in Cinnamon's wallpaper code (`gnome-bg.c` in libcinnamon-desktop): after drawing a slide, it schedules the next redraw a whole slide's duration later rather than at the slide's end, so one slide per image would change the wallpaper up to hours late and almost never draw the fades. So each image is split into 5-minute slides (a change is at most 5 minutes late), and each fade lasts 10 minutes, so a redraw always lands inside it. The lock screen works out the current image itself, so it isn't affected.
-* **`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop would keep the image from before the suspend for up to 5 minutes. It runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to). It also runs in i3, where it does nothing useful but no harm.
+* **`bitday-resume-watch.service`** fixes the same lag after a suspend: those timers count only time awake, so after a resume the desktop would keep the image from before the suspend for up to 5 minutes. It runs `.local/bin/bitday-resume-watch`, which waits for logind's `PrepareForSleep(false)` on the system bus and touches the XML's link, which makes `csd-background` reload it (it watches the link itself, not the file it points to). It runs only in Cinnamon.
 
 For Cinnamon, configure the timed wallpaper after extracting the images.
 
@@ -465,19 +514,19 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 | Key / Action | Opens |
 | --- | --- |
-| `Super+d` (i3) / `Super` (Cinnamon) | Applications (`-show drun`) |
+| `Super+d` (i3 and IceWM) / `Super` (Cinnamon) | Applications (`-show drun`) |
 | `Super+Space` | Open windows (`-show window`) |
 | `Ctrl+Alt+V` | Clipboard history (see [below](#clipboard-history-clipmenu)) |
-| `Super+Shift+t` (i3) | Tray apps' menus (`rofi-tray`) |
-| `Super+Shift+n` (i3) | Wi-Fi (`rofi-wifi`) |
-| `Super+Shift+b` (i3) | Bluetooth (`rofi-bluetooth`) |
-| Panel applet (Debian logo, Cinnamon) | Applications |
+| `Super+Shift+t` (i3 and IceWM) | Tray apps' menus (`rofi-tray`) |
+| `Super+Shift+n` (i3 and IceWM) | Wi-Fi (`rofi-wifi`) |
+| `Super+Shift+b` (i3 and IceWM) | Bluetooth (`rofi-bluetooth`) |
+| Debian logo (Cinnamon) | Applications |
 
 ### Tray and device menus
 
 [`rofi_menu.py`](.local/lib/rofi_menu.py) keeps each label and icon on one row and validates the chosen index before dispatching an action. When names repeat, **Forget** shows the Wi-Fi profile UUID and **Remove** shows the Bluetooth address. Wi-Fi and Bluetooth report results through dunst. The NetworkManager and Blueman settings windows open centered and floating.
 
-* [**Tray**](.local/bin/rofi-tray) lists `App › Open` and searchable submenu actions. `snixembed` supplies the StatusNotifier watcher and tray icons. XEmbed-only applications have no D-Bus menu. Discovery allows 300 ms for the parallel scan, followed by a shared 600 ms for app properties and menus. A slow submenu can leave the initial layout visible.
+* [**Tray**](.local/bin/rofi-tray) lists `App › Open` and searchable submenu actions. In i3 and IceWM, `snixembed` supplies the StatusNotifier watcher and tray icons. XEmbed-only applications have no D-Bus menu. Discovery allows 300 ms for the parallel scan, followed by a shared 600 ms for app properties and menus. A slow submenu can leave the initial layout visible.
 * [**Wi-Fi**](.local/bin/rofi-wifi) shows actions, the current network and nearby networks by signal. New results appear at the bottom. It distinguishes security types, rechecks the SSID and prefers saved profiles compatible with the adapter and access point. New personal networks use a masked password prompt. **More settings** opens `nm-connection-editor` for hidden, enterprise and other advanced networks. When activation fails, the menu attempts to remove only the profile it just created and reports cleanup errors. **Forget a network** reports success after NetworkManager confirms deletion.
 * [**Bluetooth**](.local/bin/rofi-bluetooth) lists paired devices with connected devices first and battery levels when available. Select a device to connect or disconnect. **Scan for new devices** lists named devices as they appear. Selecting one pairs, trusts and connects it. The menu also supports removing devices and switching Bluetooth on or off.
 
@@ -487,7 +536,7 @@ The committed XML has absolute paths under `/home/syedf`; `bitday-timed-xml` rew
 
 ### Session actions
 
-In i3, search the application list for **Lock Screen**, **Log Out**, **Restart** or **Shut Down**. Lock Screen runs `loginctl lock-session` without a confirmation prompt. The other three use [`rofi-confirm`](.local/bin/rofi-confirm) with **No** selected. **Restart** reboots the computer. Use `Super+Shift+r` to restart only i3.
+In i3 and IceWM, search the application list for **Lock Screen**, **Log Out**, **Restart** or **Shut Down**. Lock Screen runs `loginctl lock-session` without a confirmation prompt. IceWM confirms logout itself. The remaining actions use [`rofi-confirm`](.local/bin/rofi-confirm) with **No** selected. **Restart** reboots the computer. Use `Super+Shift+r` to restart just the window manager.
 
 The [desktop entries](.local/share/applications) use `OnlyShowIn` to select the actions for each session.
 
@@ -537,7 +586,7 @@ systemctl --user enable --now clipmenud.service
 | **Clear history and clipboard** | Clear the active CLIPBOARD selection, then delete the history. |
 | **Clear history only** | Keep the current copy available. It can return to history when `clipmenud` restarts. |
 
-[`clipmenu-clip`](.local/bin/clipmenu-clip) saves and restores PRIMARY text when selecting an entry. It cannot restore non-text PRIMARY data. Both clearing options leave PRIMARY alone. In i3, `csd-clipboard.service` retains the formats that applications hand over on exit, including file copies. History and the active clipboard are separate.
+[`clipmenu-clip`](.local/bin/clipmenu-clip) saves and restores PRIMARY text when selecting an entry. It cannot restore non-text PRIMARY data. Both clearing options leave PRIMARY alone. In i3 and IceWM, `csd-clipboard.service` retains the formats that applications hand over on exit, including file copies. History and the active clipboard are separate.
 
 **History persists across reboots in plaintext** under `~/.local/state/clipmenu.<version>.<uid>`. Use `clipctl cache-dir` to see the location and `clipctl status` to check recording. No password-manager exclusion is configured. Before copying sensitive text, run `clipctl disable`. Clear CLIPBOARD with `xsel --clipboard --clear` before running `clipctl enable`. Deleting a history entry leaves copies held by other applications intact.
 
