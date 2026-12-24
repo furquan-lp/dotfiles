@@ -187,6 +187,7 @@ The [preferences](.config/icewm/preferences) define window actions and [keys](.c
 | Resize by keyboard | Press `Alt+F8`, use the arrows and press `Enter`. |
 | Tile left or right | `Super+Left` / `Super+Right` |
 | Maximize or restore | `Super+Up` / `Super+Down` |
+| Switch windows on this workspace | Tap `Super+Tab` to return to the previous window. Hold `Super` and press `Tab` to cycle forward or `Shift+Tab` to cycle backward. |
 | Change workspace | `Super+1` through `Super+4`. Add `Shift` to take the window along. |
 | Open the IceWM menu | `Super+A` |
 | Show IceWM’s native WindowList | `Ctrl+Alt+Esc` |
