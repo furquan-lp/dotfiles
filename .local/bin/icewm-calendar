@@ -1,5 +1,7 @@
 #!/usr/bin/python3 -IB
 """A transient calendar directly above the IceWM clock."""
+import subprocess
+
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -10,6 +12,17 @@ seat = display.get_default_seat()
 _, x, y = seat.get_pointer().get_position()
 area = display.get_monitor_at_point(x, y).get_workarea()
 
+# An auto-hidden panel no longer reserves space in the monitor work area.
+bottom = area.y + area.height
+geometry = subprocess.run(
+    ["xdotool", "search", "--onlyvisible", "--class", "^TaskBar$",
+     "getwindowgeometry", "--shell"],
+    capture_output=True, text=True,
+)
+for line in geometry.stdout.splitlines():
+    if line.startswith("Y="):
+        bottom = min(bottom, int(line[2:]))
+
 popup = Gtk.Window(type=Gtk.WindowType.POPUP)
 popup.set_type_hint(Gdk.WindowTypeHint.POPUP_MENU)
 popup.set_title("IceWM calendar")
@@ -19,7 +32,7 @@ popup.add(calendar)
 calendar.show()
 size = popup.get_preferred_size()[1]
 popup.move(max(area.x, min(x - size.width // 2, area.x + area.width - size.width - 6)),
-           area.y + area.height - size.height - 6)
+           max(area.y, bottom - size.height - 6))
 
 
 def dismiss_outside(window, event):

@@ -388,7 +388,7 @@ After an hour idle, `xautolock` runs [`battery-idle-suspend`](.local/bin/battery
 
 ## IceWM session
 
-Select **IceWM Session** in LightDM. IceWM manages floating windows and four workspaces. IceWM supplies the bottom panel and tray. Press Super+D for Rofi or right-click the desktop and choose **Applications** from the [mouse menu](.config/icewm/menu). Fullscreen hides the panel. For example, press Alt+Enter in fullscreen Alacritty to return to a window.
+Select **IceWM Session** in LightDM. IceWM manages floating windows and four workspaces. Move the pointer to the bottom edge to reveal the panel, even in fullscreen. It hides when the pointer leaves. Press Super+D for Rofi or right-click the desktop and choose **Applications** from the [mouse menu](.config/icewm/menu).
 
 | Action | Control |
 | --- | --- |

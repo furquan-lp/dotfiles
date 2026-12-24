@@ -6,7 +6,9 @@ See the [installation instructions](../README.md#icewm-session) for the desktop 
 
 The native [IceWM taskbar](https://ice-wm.org/man/icewm-preferences.html) groups windows by WM_CLASS. The [toolbar](../.config/icewm/toolbar) puts Firefox, Files and Settings first. With `TaskBarWorkspacesLeft=1` and `PagerShowPreview=0`, four numbered buttons follow the shortcuts and precede grouped applications. Spaces in `WorkspaceNames` widen the click targets. The active number is bold on a blue highlight. IceWM draws the tray, battery percentage and clock using its own spacing.
 
-The Settings shortcut opens the native root menu and selects the submenu immediately above Logout. The clock launches a GTK calendar popup and releases its input grab when dismissed.
+IceWM’s native autohide reveals the panel at the bottom edge, including over fullscreen windows. It hides when the pointer leaves, even on an empty desktop. Both delays are zero. The [Orchis generator](../.local/bin/orchis-icewm) sets the panel background to 65% opacity and leaves icons, text and active buttons opaque. Picom supplies the background blur.
+
+The Settings shortcut opens the native root menu and selects the submenu immediately above Logout. The clock launches a GTK calendar popup and releases its input grab when dismissed. The [calendar](../.local/bin/icewm-calendar) reads the top of the visible taskbar because an auto-hidden panel reserves no space in the monitor work area.
 
 IceWM owns the XEmbed tray. The shared [snixembed service](../.config/systemd/user/snixembed.service) handles StatusNotifier icons and makes their menus available to Rofi. The setup needs no external panel.
 

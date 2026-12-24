@@ -52,12 +52,15 @@ for state in A I; do
   done
 done
 
+# Cinnamon's Orchis panel uses rgba(33, 33, 33, 0.65). IceWM passes
+# premultiplied RGB to the compositor (33 * 0.65 = 21, or 0x15).
+panel='rgba:15/15/15/a6'
 mkdir "$tmp/taskbar"
 magick -size 16x24 xc:none -fill "#9a9a9c" -draw "rectangle 6,0 9,23" "PNG32:$tmp/taskbar/desktop.png"
 for part in taskbarbg toolbuttonbg taskbuttonbg taskbuttonactive taskbuttonminimized workspacebuttonbg workspacebuttonactive; do
   case $part in
     *active) bg='#436679' ;;
-    *) bg='#1b1b1e' ;;
+    *) bg='#151515a6' ;;
   esac
   magick -size 4x4 "xc:$bg" "PNG32:$tmp/taskbar/$part.png"
 done
@@ -109,18 +112,18 @@ ColorQuickSwitchText="$text"
 SmallIconSize=32
 ClockFontNameXft="Noto Sans:size=10"
 ApmFontNameXft="Noto Sans:size=10"
-ColorClock="#1b1b1e"
-ColorApm="#1b1b1e"
+ColorClock="$panel"
+ColorApm="$panel"
 ColorApmText="#ffffff"
-ColorDefaultTaskBar="#1b1b1e"
-ColorNormalTaskBarApp="#1b1b1e"
+ColorDefaultTaskBar="$panel"
+ColorNormalTaskBarApp="$panel"
 ColorNormalTaskBarAppText="#ffffff"
 ColorActiveTaskBarApp="#436679"
 ColorActiveTaskBarAppText="#ffffff"
 ColorMinimizedTaskBarAppText="#cccccc"
-ColorNormalWorkspaceButton="#1b1b1e"
+ColorNormalWorkspaceButton="$panel"
 ColorActiveWorkspaceButton="#436679"
-ColorNormalWorkspaceButtonText="#adadb2"
+ColorNormalWorkspaceButtonText="#dedee3"
 ColorActiveWorkspaceButtonText="#ffffff"
 ActiveWorkspaceFontNameXft="Noto Sans:size=10:bold"
 NormalWorkspaceFontNameXft="Noto Sans:size=10"
