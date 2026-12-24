@@ -426,7 +426,7 @@ For Cinnamon, also run `orchis-cinnamon-fix` after updating Orchis or Cinnamon.
 
 * [Alacritty](.config/alacritty/alacritty.toml) imports the generated link `~/.local/state/theme-switch/alacritty.toml`. It points to the selected file under [`.config/alacritty/themes/`](.config/alacritty/themes).
   * Muffin 6.6.3 doesn't give new Alacritty windows focus on X11 ([linuxmint/muffin#772](https://github.com/linuxmint/muffin/issues/772), fixed upstream after 6.6.3), so `.bashrc` has the window's first shell activate it with `xdotool`. Files opened from Nemo run `alacritty -e nvim` without a shell, so Neovim's `init.lua` does the same. Remove both once Debian's Muffin includes the fix (check with `dpkg-query -W muffin`). They're harmless in i3.
-* [tmux](#my-tmux-cheatsheet) reads the mode at startup. `theme-switch` applies the matching status colors to the default server.
+* [tmux](#my-tmux-cheatsheet) reads the mode at startup. `theme-switch` applies the matching status colors to the default server. It also makes tmux refresh its cached terminal background, so programs that follow theme changes (such as `claude` with its `auto` theme) switch live. This can take about 30 seconds if tmux checked the background recently. `codex` still needs a restart.
 * In XTerm, Bash runs [`uxterm-setcolor`](.local/bin/uxterm-setcolor) when the clock enters a new light or dark period and a shell starts. It loads `~/.Xresources` and the corresponding [XTerm palette](.config/X11), then updates the terminal and tmux colors.
 
 ## Wallpaper (BitDay)

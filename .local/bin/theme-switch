@@ -76,6 +76,12 @@ mv -Tf "$STATE_DIR/alacritty.toml.tmp" "$STATE_DIR/alacritty.toml"
 # Status colours of a running tmux server (tmux.conf picks them at startup)
 if command -v tmux >/dev/null && tmux has-session 2>/dev/null; then
   tmux source-file -q "$TMUX_CONFIG/tmux.$mode.conf" || true
+  # tmux caches the terminal's background and answers programs' queries from
+  # that. SIGWINCH makes it ask again and notify them, once Alacritty has had
+  # time to reload. It asks at most every 30s, so repeat in case that was too
+  # soon. Run by the tmux server, so it outlives theme-switch.service.
+  tmux run-shell -b 'refresh() { tmux list-clients -F "##{client_pid}" | xargs -r kill -WINCH; }
+    sleep 1; refresh; sleep 31; refresh' || true
 fi
 
 # i3's window border and bar colours: its config reads them from X resources
