@@ -17,8 +17,8 @@ active=$(color wm_bg)
 inactive=$(color wm_unfocused_bg)
 : "${active:?Missing Orchis wm_bg}" "${inactive:?Missing Orchis wm_unfocused_bg}"
 
-# Muffin uses the GTK icon theme's 16 px symbolic masks. Both Flat Remix
-# palettes have the same masks. Center them at (15,16) in each 32 px slot.
+# Both Flat Remix palettes use the same 16 px symbolic masks.
+# Center them at (15,16) in each 32 px slot.
 title=32
 mkdir "$tmp/icons"
 button_face() {

@@ -23,8 +23,7 @@ set_from_resource $bar_sep  i3wm.bar_sep  #54546d
 # User services: starts i3-session.target (and graphical-session.target),
 # and stops the i3-only units on exit. Runs the XDG autostart entries
 # (the polkit agent, redshift, ...) with dex, once snixembed's
-# tray watcher is up. Picom is started by picom.service instead (its entry is
-# hidden in ~/.config/autostart, so Cinnamon doesn't start it either).
+# tray watcher is up. picom.service starts Picom, so its XDG entry is hidden.
 exec --no-startup-id ~/.local/bin/i3-session
 
 # i3-session starts i3-lock@.service for suspend and the X screensaver.
@@ -32,11 +31,9 @@ exec --no-startup-id ~/.local/bin/i3-session
 exec --no-startup-id xset s 900 900
 # Screen off a minute after the lock
 exec --no-startup-id xset dpms 960 960 960
-# Key repeat as in Cinnamon: 500ms delay, every 30ms
+# Start repeating after 500 ms at 33 repeats per second.
 exec --no-startup-id xset r rate 500 33
-# US layout with Right Alt as AltGr and AltGr+4 typing ₹: everything Cinnamon's
-# second layout, English (India, with rupee) (in+eng), adds to US, so no
-# switching is needed
+# US layout with Right Alt as AltGr and AltGr+4 typing ₹.
 exec --no-startup-id setxkbmap -layout us -option lv3:ralt_switch,rupeesign:4
 
 # --- Launchers ---------------------------------------------------------------

@@ -9,7 +9,6 @@ case ${STARTUP:-} in
 esac
 
 # Qt apps (OpenSnitch) use Qt's GTK3 theme plugin, so they look like GTK apps.
-# Cinnamon selects this automatically. i3 and IceWM default to Fusion.
 # Plugins: qt5-gtk-platformtheme, qt6-gtk-platformtheme.
 case "$XDG_CURRENT_DESKTOP" in
   i3|ICEWM)

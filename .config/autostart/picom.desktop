@@ -1,7 +1,5 @@
 [Desktop Entry]
-# Overrides /etc/xdg/autostart/picom.desktop: picom.service starts picom in
-# i3, and Cinnamon (Muffin) is its own compositor, so no session should
-# start it from autostart.
+# Suppress XDG autostart because picom.service starts Picom in both sessions.
 Type=Application
 Name=picom
 Exec=picom

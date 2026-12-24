@@ -1,8 +1,7 @@
 [Unit]
-Description=Clipboard manager (Cinnamon's csd-clipboard) for i3 and IceWM
-# Keeps a copy after the app that copied quits: GTK and Qt apps hand their
-# clipboard over (SAVE_TARGETS) when they exit, in every format they offered,
-# so a file copied in Nemo still pastes as a file. Cinnamon runs this itself.
+Description=Clipboard persistence for i3 and IceWM
+# Keep every format GTK and Qt apps hand over on exit (SAVE_TARGETS)
+# so a file copied in Nemo still pastes as a file.
 # clipmenu only records history (own_clipboard 0): taking over the clipboard
 # itself, it served text alone, which broke copying files in Nemo.
 PartOf=wm-session.target
