@@ -160,7 +160,9 @@ Check the i3 config with `i3 -C -c ~/.config/i3/config`. After changing unit fil
 
 ## IceWM session
 
-Choose **IceWM Session** in LightDM after [desktop setup](#desktop-setup). Right-click the desktop for the [menu](.config/icewm/menu). **Applications** opens Rofi. The menu also has a window switcher, terminal, files, volume controls, network and Bluetooth menus, clipboard history and display settings.
+Choose **IceWM Session** in LightDM after [desktop setup](#desktop-setup). The [startup hook](.config/icewm/startup) launches `nemo-desktop` once per login to show desktop icons. Right-click the desktop for Nemo’s context menu.
+
+Press `Super+A` to open the [IceWM menu](.config/icewm/menu). **Applications** opens Rofi. The menu also has a window switcher, terminal, files, volume controls, network and Bluetooth menus, clipboard history and display settings.
 
 Move the pointer to the bottom edge to reveal the panel, even in fullscreen. It hides when the pointer leaves. The panel background is 25% opaque with Picom blur. Icons, text and active buttons stay opaque.
 
@@ -186,6 +188,7 @@ The [preferences](.config/icewm/preferences) define window actions and [keys](.c
 | Tile left or right | `Super+Left` / `Super+Right` |
 | Maximize or restore | `Super+Up` / `Super+Down` |
 | Change workspace | `Super+1` through `Super+4`. Add `Shift` to take the window along. |
+| Open the IceWM menu | `Super+A` |
 | Show IceWM’s native WindowList | `Ctrl+Alt+Esc` |
 | Toggle fullscreen | `Super+F` |
 | Close | `Alt+F4` or `Super+Shift+Q` |
