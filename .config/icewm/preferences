@@ -1,5 +1,6 @@
 # IceWM owns the bottom panel and the XEmbed tray.
 ShowTaskBar=1
+ToolTipIcon=0
 TaskBarAutoHide=1
 AutoShowDelay=0
 AutoHideDelay=0

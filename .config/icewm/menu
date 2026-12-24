@@ -1,16 +1,16 @@
-prog Applications emblem-debian-white ~/.local/bin/rofi-launcher -show drun
-prog Windows preferences-system-windows ~/.local/bin/rofi-launcher -show window
-prog Terminal Alacritty alacritty
-prog Files system-file-manager nemo
-menu Volume audio-volume-high {
-    prog Louder audio-volume-high ~/.local/bin/osd volume up
-    prog Quieter audio-volume-low ~/.local/bin/osd volume down
-    prog "Toggle mute" audio-volume-muted ~/.local/bin/osd volume mute
+prog Applications menu-applications ~/.local/bin/rofi-launcher -show drun
+prog Windows menu-windows ~/.local/bin/rofi-launcher -show window
+prog Terminal menu-terminal alacritty
+prog Files menu-files nemo
+menu Volume menu-sound {
+    prog Louder menu-louder ~/.local/bin/osd volume up
+    prog Quieter menu-quieter ~/.local/bin/osd volume down
+    prog "Toggle mute" menu-mute ~/.local/bin/osd volume mute
 }
 separator
-prog "Wi-Fi" network-wireless ~/.local/bin/rofi-wifi
-prog Bluetooth bluetooth ~/.local/bin/rofi-bluetooth
-prog "Tray menus" preferences-system ~/.local/bin/rofi-tray
-prog "Clipboard history" edit-paste ~/.local/bin/clipmenu-clip
+prog "Wi-Fi" menu-wifi ~/.local/bin/rofi-wifi
+prog Bluetooth menu-bluetooth ~/.local/bin/rofi-bluetooth
+prog "Tray menus" menu-tray ~/.local/bin/rofi-tray
+prog "Clipboard history" menu-clipboard ~/.local/bin/clipmenu-clip
 separator
-menuprog Displays video-display icewm-menu-xrandr
+menuprog Displays menu-displays icewm-menu-xrandr

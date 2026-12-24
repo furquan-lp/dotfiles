@@ -12,6 +12,12 @@ The Settings shortcut opens the native root menu and selects the submenu immedia
 
 IceWM owns the XEmbed tray. The shared [snixembed service](../.config/systemd/user/snixembed.service) handles StatusNotifier icons and makes their menus available to Rofi. The setup needs no external panel.
 
+## Menus and tooltips
+
+The generated themes use Orchis Compact’s GTK menu backgrounds and neutral hover colors. IceWM sizes rows from the font and icon slot. [orchis-icewm](../.local/bin/orchis-icewm) centers 22 px Flat Remix icons in transparent 32 px squares, leaving 5 px of padding on each side. With Noto Sans 10, the rows measure 36 px at the configured DPI. IceWM finds the built-in Programs and Settings icons by name in the theme’s `icons` directory. The [custom menu](../.config/icewm/menu) uses separate `menu-*` icons to keep panel shortcuts at their usual size.
+
+The 9 pt tooltips use white text on a dark background at 90% opacity. Picom rounds the corners and hides the fixed black outline only on IceWM’s own tooltips.
+
 ## Title bar and controls
 
 The 32 px title bar matches Muffin with Orchis Compact. GTK renders Flat Remix’s symbolic icons at 16 px. The visible close and maximize marks measure 8×8 px and minimize measures 6×2 px. Each button occupies a 32 px slot. Picom matches the 37 px top extent, which includes the 5 px resize area above the title bar.
