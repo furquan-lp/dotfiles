@@ -1,20 +1,5 @@
 -- Config begins here --
 
--- Muffin 6.6.3 doesn't focus new Alacritty windows on X11. .bashrc works around
--- it, but opening a file from Nemo runs `alacritty -e nvim` with no shell, so
--- activate the window here too. Not in tmux (ALACRITTY_WINDOW_ID may be another
--- window's) or headless. Check $TERM for that, not $TMUX: a Nemo started from
--- tmux passes its stale $TMUX on, while Alacritty and tmux always set $TERM.
--- TODO: remove together with the .bashrc workaround (see there)
-if
-	vim.env.ALACRITTY_WINDOW_ID
-	and vim.env.TERM == "alacritty"
-	and #vim.api.nvim_list_uis() > 0
-	and vim.fn.executable("xdotool") == 1
-then
-	vim.system({ "xdotool", "windowactivate", vim.env.ALACRITTY_WINDOW_ID })
-end
-
 vim.g.minimal_profile = vim.env.NVIM_MINIMAL == "1"
 vim.g.have_nerd_font = true
 

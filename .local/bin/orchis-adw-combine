@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build a single ~/.config/gtk-4.0/gtk.css holding both the light and dark
-# Orchis libadwaita styles, so libadwaita apps follow the desktop dark-mode
-# flag (org.x.apps.portal color-scheme) live:
+# Orchis libadwaita styles. Apps follow the GTK portal's color scheme
+# (org.gnome.desktop.interface color-scheme) as it changes.
 #
 #   <light gtk.css>
 #   @media (prefers-color-scheme: dark) { <dark gtk.css> }
