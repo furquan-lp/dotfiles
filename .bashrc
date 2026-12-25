@@ -131,7 +131,7 @@ alias nvi='NVIM_MINIMAL=1 nvim'
 alias svim='EDITOR="env NVIM_MINIMAL=1 $HOME/.local/bin/nvim" sudoedit'
 ##alias yarn='yarn --use-yarnrc ~/.config/yarn/config'
 alias xcopy='xclip -selection clipboard'
-alias codex='codex --no-daemon'
+alias codex='codex --no-daemon --no-alt-screen'
 
 #export VIMINIT='let $MYVIMRC="~/.config/vim/vimrc" | source $MYVIMRC'
 # Keep LightDM's authority path. A runtime file is only used if it exists.
