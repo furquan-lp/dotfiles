@@ -13,6 +13,12 @@ key "Super+l" loginctl lock-session
 key "Super+Shift+e" icesh logout
 key "Super+Shift+q" icesh -f close
 key "Super+Shift+r" icesh restart
+key "XF86Calculator" ~/.local/bin/default-apps calculator
+key "Print" ~/.local/bin/default-apps screen
+key "Ctrl+Print" ~/.local/bin/default-apps area
+# This keyboard sends Super+Shift+S for Print.
+key "Super+Shift+s" ~/.local/bin/default-apps screen
+key "Super+Ctrl+Shift+s" ~/.local/bin/default-apps area
 key "XF86AudioRaiseVolume" ~/.local/bin/osd volume up
 key "XF86AudioLowerVolume" ~/.local/bin/osd volume down
 key "XF86AudioMute" ~/.local/bin/osd volume mute

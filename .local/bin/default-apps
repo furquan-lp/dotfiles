@@ -1,0 +1,39 @@
+#!/bin/bash
+# Shared by i3 and IceWM. Run default-apps once after changing file handlers.
+set -euo pipefail
+
+# Desktop entry IDs for files. Keyboard shortcuts use commands below.
+image=mirage.desktop
+document=atril.desktop
+editor=nvim.desktop
+files=nemo.desktop
+archive=engrampa.desktop
+media=vlc.desktop
+
+save_screenshot() {
+  local dir path
+  dir="$(xdg-user-dir PICTURES)/Screenshots"
+  mkdir -p "$dir"
+  path="$dir/Screenshot_$(date +%Y-%m-%d_%H-%M-%S_%N).png"
+  exec flameshot "$@" --path "$path"
+}
+
+case ${1:-apply} in
+  calculator) exec mate-calc ;;
+  screen) save_screenshot full ;;
+  area) save_screenshot gui --accept-on-select ;;
+  apply) ;;
+  *) echo "Usage: default-apps [apply|calculator|screen|area]" >&2; exit 2 ;;
+esac
+
+xdg-mime default "$image" \
+  image/{jpeg,jpg,pjpeg,png,gif,bmp,tiff,webp,avif,jxl,heic,heif,svg+xml,svg+xml-compressed} \
+  image/{vnd.microsoft.icon,x-icon,x-ico,x-bmp,x-ms-bmp,x-png,x-tga,x-xbitmap,x-xpixmap} \
+  image/x-portable-{anymap,bitmap,graymap,pixmap}
+xdg-mime default "$document" application/{pdf,epub+zip,postscript}
+xdg-mime default "$editor" text/plain
+xdg-mime default "$files" inode/directory
+xdg-mime default "$archive" application/{zip,x-tar,x-7z-compressed,gzip,x-xz}
+xdg-mime default "$media" \
+  video/{mp4,webm,x-matroska,x-msvideo,quicktime,vnd.avi,vnd.vivo,x-mjpeg} \
+  audio/{mpeg,flac,ogg,x-wav}

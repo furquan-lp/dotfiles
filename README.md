@@ -232,6 +232,29 @@ D-Bus starts Dunst on demand. [`dunstrc`](.config/dunst/dunstrc) displays up to 
 | `Super+Shift+grave` | Show actions for the newest notification in Rofi. |
 | Left click | Run the default action and close the notification. |
 
+### Default applications and screenshots
+
+Both sessions use [`default-apps`](.local/bin/default-apps). Install the applications and run the script once after linking the dotfiles. It updates the listed file types in `~/.config/mimeapps.list` and leaves other associations alone.
+
+```sh
+sudo apt install mirage atril neovim nemo engrampa vlc mate-calc flameshot \
+  xdg-user-dirs xdg-utils
+default-apps apply
+xdg-mime query default image/png
+```
+
+To switch viewers, edit the desktop entry ID at the top of the script and run `default-apps apply` again. Changes to the commands for hardware keys take effect on the next press.
+
+| Key | Action |
+| --- | --- |
+| Calculator | Open MATE Calculator. |
+| Print Screen | Save the whole screen. |
+| Ctrl+Print Screen | Drag to select an area. Release to save or press Escape to cancel. |
+
+PNGs go into `Screenshots` under the XDG Pictures directory. [Flameshot](.config/flameshot/flameshot.ini) uses X11 capture because the GTK portal lacks a screenshot backend.
+
+Both window managers also bind `Super+Shift+S` and `Ctrl+Super+Shift+S` for keyboards that send `Super+Shift+S` when you press Print Screen.
+
 ### Hardware keys
 
 [`osd`](.local/bin/osd) updates one Dunst popup per control. It disappears after 1.5 seconds and stays out of notification history.

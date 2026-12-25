@@ -57,6 +57,13 @@ bindsym $mod+Shift+grave exec --no-startup-id dunstctl context
 
 # --- Hardware keys -----------------------------------------------------------
 
+bindsym XF86Calculator exec --no-startup-id ~/.local/bin/default-apps calculator
+bindsym Print exec --no-startup-id ~/.local/bin/default-apps screen
+bindsym Ctrl+Print exec --no-startup-id ~/.local/bin/default-apps area
+# This keyboard sends Super+Shift+S for Print.
+bindsym $mod+Shift+s exec --no-startup-id ~/.local/bin/default-apps screen
+bindsym $mod+Ctrl+Shift+s exec --no-startup-id ~/.local/bin/default-apps area
+
 set $refresh_i3status killall -SIGUSR1 i3status
 # osd (.local/bin/) makes the change and shows the new level in a dunst popup
 bindsym XF86AudioRaiseVolume exec --no-startup-id ~/.local/bin/osd volume up && $refresh_i3status
