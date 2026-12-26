@@ -92,13 +92,13 @@ hide_edge_borders smart
 # Focus moves with the keyboard or a click, not by pointing
 focus_follows_mouse no
 
-# A muted blue for focus (Kanagawa's waveBlue2, rofi's selection colour),
-# quiet enough not to draw the eye; the background colour elsewhere. The
-# indicator (the edge where the next window opens) matches the border.
+# The focused border and split indicator use the same colour as rofi's
+# selection (waveBlue2 in Kanagawa).
+# Unfocused tabs and stacked titles use the bottom bar's background.
 # class                 border   backgr.  text      indicator child_border
 client.focused          $focus   $focus   $focus_fg $focus    $focus
 client.focused_inactive $tab_bg  $tab_bg  $tab_fg   $tab_bg   $bar_bg
-client.unfocused        $bg      $bg      $muted    $bg       $bar_bg
+client.unfocused        $bar_bg  $bar_bg  $muted    $bg       $bar_bg
 client.urgent           $urgent  $urgent  $bg       $urgent   $urgent
 client.placeholder      $bg      $bg      $tab_fg   $bg       $bg
 client.background       $bg
