@@ -91,7 +91,7 @@ Install either or both desktops. IceWM uses `i3lock` for locking and can run ind
 
 ```sh
 # i3
-sudo apt install i3-wm i3status
+sudo apt install i3-wm i3status gsimplecal
 
 # IceWM
 sudo apt install --no-install-recommends icewm libgtk-3-bin nemo engrampa gir1.2-gtk-3.0 \
@@ -140,6 +140,7 @@ Check the i3 config with `i3 -C -c ~/.config/i3/config`. After changing unit fil
 
 | Shortcut | Action |
 | --- | --- |
+| `Super+c` | Toggle gsimplecal. You can also hold Super and [left-click the date or time](.config/i3status/clicks). |
 | `Super+h/j/k/l` or `Super+Arrow` | Focus left, down, up or right. Add `Shift` to move the window. |
 | `Super+Tab` | Return to the previous window on this workspace, including floating windows. |
 | `Super+a` | Focus the parent container. |

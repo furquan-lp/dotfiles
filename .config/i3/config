@@ -39,6 +39,7 @@ exec --no-startup-id setxkbmap -layout us -option lv3:ralt_switch,rupeesign:4
 # --- Launchers ---------------------------------------------------------------
 
 bindsym $mod+Return exec alacritty
+bindsym $mod+c exec --no-startup-id gsimplecal
 bindsym $mod+d exec --no-startup-id ~/.local/bin/rofi-launcher -show drun
 bindsym $mod+space exec --no-startup-id ~/.local/bin/rofi-launcher -show window
 bindsym Ctrl+Mod1+v exec --no-startup-id ~/.local/bin/clipmenu-clip
@@ -217,12 +218,12 @@ mode "resize" {
 }
 bindsym $mod+r mode "resize"
 
-# Read-only panel: hidden until $mod is held (or an urgent workspace needs
+# Panel: hidden until $mod is held (or an urgent workspace needs
 # attention), like an auto-hiding panel; i3bar can't reveal on mouse hover.
 # What it shows is in ~/.config/i3status/config. Opaque: with i3bar
 # --transparency, tray icons (XEmbed) draw opaque squares on the bar.
 bar {
-        status_command i3status
+        status_command ~/.config/i3status/clicks
         mode hide
         hidden_state hide
         modifier $mod

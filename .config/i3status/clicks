@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Forward i3status output to i3bar and handle clicks on the clock."""
+
+import json
+import subprocess
+import sys
+import threading
+
+
+def handle_clicks():
+    # i3bar sends an open JSON array, with one event per line.
+    for line in sys.stdin:
+        event = line.lstrip("[, \t").strip()
+        if not event:
+            continue
+        click = json.loads(event)
+        if (click.get("name") == "tztime" and click.get("instance") == "local"
+                and click.get("button") == 1):
+            subprocess.run(["i3-msg", "-q", "exec --no-startup-id gsimplecal"])
+
+
+with subprocess.Popen(["i3status"], stdin=subprocess.DEVNULL,
+                      stdout=subprocess.PIPE, text=True) as status:
+    header = json.loads(status.stdout.readline())
+    header["click_events"] = True
+    print(json.dumps(header), flush=True)
+    threading.Thread(target=handle_clicks, daemon=True).start()
+    for line in status.stdout:
+        print(line, end="", flush=True)

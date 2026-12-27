@@ -1,8 +1,9 @@
-# i3status for the i3 bar: read-only, shown while Win is held.
+# i3status for the i3 bar: shown while Win is held.
 # Icons are Nerd Font glyphs (i3bar only draws text): the bar's font list
 # falls back to DroidSansM Nerd Font Propo for them.
 
 general {
+        output_format = "i3bar"
         colors = true
         # Mid-tone colours that read on both the dark and the light bar
         color_good = "#6a9589"
