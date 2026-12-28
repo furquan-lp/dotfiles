@@ -1,14 +1,327 @@
 # Syed's Dotfiles
 
-Debian testing on X11 with **i3** for tiling and **IceWM** for floating windows. Both sessions share Rofi, light and dark themes, BitDay wallpapers, notifications, clipboard history and screen locking.
+Debian testing on X11, with **i3** for tiling and **IceWM** for floating windows.
 
-[Setup](#setup) · [System files](#system-files) · [Desktop setup](#desktop-setup) · [i3](#i3-session) · [IceWM](#icewm-session) · [Shared controls](#shared-controls) · [Rofi](#rofi-launcher) · [Clipboard](#clipboard-history-clipmenu) · [Themes](#desktop-lightdark-switching) · [Wallpaper](#wallpaper-bitday) · [Neovim](#my-neovim-cheatsheet) · [tmux](#my-tmux-cheatsheet)
+## Contents
 
-## Setup
+- **Cheatsheets**
+  - [Neovim](#neovim-cheatsheet)
+  - [tmux](#tmux-cheatsheet)
+  - [Bash and Git](#bash-and-git)
+  - [Desktop shortcuts for both sessions](#desktop-shortcuts)
+  - [i3](#i3-cheatsheet)
+  - [IceWM](#icewm-cheatsheet)
+  - [Clipboard history](#clipboard-history)
+- **Setup**
+  - [Link the dotfiles](#link-the-dotfiles)
+  - [Set up Neovim](#set-up-neovim)
+  - [Install desktop packages and fonts](#desktop-packages-and-fonts)
+  - [Install themes](#themes)
+  - [Choose optional desktop features](#optional-desktop-features)
+  - [Enable services and check the session](#session-services)
+  - [Apply system settings](#system-files)
 
-### Link the dotfiles
+## Neovim cheatsheet
 
-GNU Stow links files from `~/dotfiles` into your home directory. The clone command uses GitHub SSH access. Create the writable directories first so installed binaries, generated themes, Neovim’s lockfile and systemd enablement links stay outside the checkout.
+In [Neovim](.config/nvim/init.lua), the leader key is **`,`**. Type `,sf` to find files. `<C-x>` means Ctrl+x and `<S-Tab>` means Shift+Tab.
+
+These shortcuts assume `nvim` with the [full profile](#set-up-neovim). **Use `nvi` in unfamiliar checkouts.** Bare `nvim` can run and remove a project's `.nvim/session.vim`.
+
+<details>
+<summary>Show the Neovim layout</summary>
+
+[![Neovim with mini.files, a floating editor, inline Git blame, definition preview and statusline](docs/images/neovim-overview.png)](docs/images/neovim-overview.png)
+
+</details>
+
+### Find files and search text
+
+Use [Telescope](.config/nvim/lua/plugins.lua) to search from Normal mode.
+
+| Key | Normal mode |
+| --- | --- |
+| `,sf` | Find files, including hidden files. Excludes `.git/` and respects `.gitignore` with ripgrep. |
+| `,sg` | Live grep in the working directory. |
+| `,sw` | Search for the current word under the cursor. |
+| `,s/` | Live grep in open files. |
+| `,sp` | Live grep in a directory. Leave the prompt blank or enter `%` for the current file’s directory. |
+| `,/` | Fuzzily search within the current buffer. |
+| `,sh` | Search help tags. |
+| `,sk` | Search keymaps. |
+| `,sd` | Search diagnostics. |
+| `,ss` | List Telescope pickers. |
+| `,sr` | Resume the last Telescope search. |
+| `,s.` | List recent files. |
+| `,sn` | Search Neovim config files. |
+| `,,` | Find open buffers. Delete the selected buffer with `<C-d>` in Insert mode or `dd` in Normal mode. |
+
+### Buffers and windows
+
+| Key | Normal mode |
+| --- | --- |
+| `,bd` | Close the other buffers. |
+| `,yp` | Copy the path relative to the working directory to CLIPBOARD. |
+| `,<Tab>` / `<S-Tab>` | Cycle forward or backward through file buffers. |
+| `,l` | Switch to the last file buffer. |
+| `,E` | Toggle `mini.files` in the current file’s directory, or the working directory for an unnamed buffer. |
+| `<C-h>` / `<C-j>` / `<C-k>` / `<C-l>` | Focus the window to the left, below, above or right. |
+| `<Esc>` | Clear search highlighting. |
+| `,c` | Switch the Tree-sitter context limit between 1 and 18 lines. |
+
+[Buffer cycling](.config/nvim/lua/bufferpreview.lua) skips files visible in other windows of this tab, unnamed buffers, terminals and plugin buffers.
+
+| In Telescope file pickers or `mini.files` | Open the file in |
+| --- | --- |
+| `<C-x>` / `<C-v>` | A horizontal or vertical split |
+| `<C-t>` | A new tab |
+| `<C-f>` | A [centered floating window](.config/nvim/lua/floatwin.lua) |
+
+### Terminal
+
+| Key | Mode | Action |
+| --- | --- | --- |
+| `<Esc><Esc>` | Terminal | Exit terminal mode and return to Normal mode. |
+| `,tv` | Normal | Toggle the shared terminal in a vertical split. |
+| `,tf` | Normal | Toggle the shared terminal in a centered float. |
+
+Both [terminal views](.config/nvim/lua/term.lua) share one shell. Hiding it keeps the job running.
+
+### Comments and surrounding pairs
+
+| Key | Mode | Action |
+| --- | --- | --- |
+| `gcc` | Normal | Toggle comments on the current line. |
+| `gc` | Normal / Visual | Comment or uncomment a motion or selection. `gcip` targets the paragraph. |
+| `sa{motion}{char}` | Normal | Add a surrounding pair. `saiw"` quotes the word under the cursor. |
+| `sa{char}` | Visual | Surround the selection. |
+| `sd{char}` | Normal | Delete a surrounding pair. |
+| `sr{from}{to}` | Normal | Replace a surrounding pair. |
+
+### Language servers
+
+These keys work once a language server attaches to the buffer.
+
+| Key | Normal mode |
+| --- | --- |
+| `grn` | Rename the symbol under the cursor. |
+| `gra` | Trigger a code action. Also works in Visual mode. |
+| `grr` | Go to references. |
+| `gri` | Go to implementation. |
+| `grd` | Go to definition. |
+| `grv` | Go to definition in a vertical split. |
+| `grx` | Go to definition in a horizontal split. |
+| `grp` | Peek the definition in a small float at the cursor. Leaving the float closes it. |
+| `grD` | Go to declaration. |
+| `grt` | Go to type definition. |
+| `gO` | Show document symbols. |
+| `gW` | Show workspace symbols. |
+
+### Diagnostics
+
+| Key | Normal mode |
+| --- | --- |
+| `[d` | Go to the previous diagnostic message. |
+| `]d` | Go to the next diagnostic message. |
+| `,e` | Show diagnostics in a floating window. |
+| `,q` | Open diagnostics in the location list. |
+
+### Completion and snippets
+
+| Key | Insert mode |
+| --- | --- |
+| `<Tab>` | Accept a completion or advance to the next snippet placeholder. |
+| `<S-Tab>` | If a snippet is active, move to the previous placeholder. |
+| `<C-Space>` | Open completion or toggle documentation. |
+| `<C-e>` | Cancel completion. |
+| `<C-n>` / `<Down>` | Select the next item in the menu. |
+| `<C-p>` / `<Up>` | Select the previous item in the menu. |
+| `<C-b>` / `<C-f>` | Scroll documentation up or down. |
+| `<C-k>` | Toggle signature help window. |
+
+### Formatting and Java
+
+- `,f` formats the buffer or Visual selection. `:ConformInfo` shows the active formatter.
+- Formatting on save skips C, C++ and Java and times out after one second.
+- In Java, [`,r`](.config/nvim/after/ftplugin/java.lua) saves and runs the file in a terminal split. The nearest `run` script in the file's directory or a parent must be executable. Without a script, Neovim runs `java File.java`.
+
+### Git changes
+
+| Command or key | Mode | Action |
+| --- | --- | --- |
+| `,gb` | Normal | Show a detailed git blame popup for the current line. |
+| `,gd` | Normal | Preview the current git hunk in a floating window. |
+| `:Gitsigns toggle_current_line_blame` | Command | Toggle the git blame annotation for the current line. |
+| `:Gitsigns nav_hunk next` / `:Gitsigns nav_hunk prev` | Command | Jump between hunks. |
+
+### AI suggestions and edits
+
+[Inline suggestions](.config/nvim/lua/autocomplete.lua) start **off**. [Selection edits](.config/nvim/lua/transform.lua) work independently. Both require [backend setup](#ai-backends). Avoid using either with sensitive text.
+
+| Key or command | Action |
+| --- | --- |
+| `,ta` or `:ClaudeCompleteToggle` | Toggle inline suggestions. |
+| `:ClaudeCompleteBackend mistral` | Switch backend for this instance. |
+| `<C-l>` in Insert mode | Accept a suggestion. Move or keep typing to dismiss it. |
+| `,ai` in Visual mode | Enter an instruction. Press `Enter` to submit or `Esc` to cancel. Undo with `u`. |
+
+**What leaves the editor**
+
+- After a 400 ms pause, suggestions send the current line and up to 60 lines above and 20 below. Claude also gets the filename and language.
+- Selection edits send OpenRouter **entire selected lines**, up to 48,000 bytes of surrounding text, the filename, language and instruction.
+
+[Back to contents](#contents)
+
+## tmux cheatsheet
+
+Press **`Ctrl+a`**, release it, then press the next key. Press `Ctrl+a` twice to send a literal `Ctrl+a`.
+
+| After `Ctrl+a` | Action |
+| --- | --- |
+| `\|` | Split side by side. |
+| `-` | Split above and below. |
+| `H` / `J` / `K` / `L` | Focus the pane to the left, below, above or right. |
+| `l` (lowercase L) | Return to the last window. |
+| `P` | Open a floating pane. Requires tmux with `new-pane` support. |
+| `[` | Enter vi copy mode. |
+
+In copy mode, press `Space` to start selecting. Press `y` to copy and keep the selection, `Enter` to copy and exit, or `q` to quit.
+
+- New splits and floating panes start in the current pane’s directory. The mouse supports selection, resizing and scrolling.
+- Put overrides in `~/.tmux.local.conf`. For pane sizes on a second status line, add `set -g status 2`.
+- Reload the [main config](.config/tmux/tmux.conf) with `tmux source-file ~/.config/tmux/tmux.conf`.
+
+## Bash and Git
+
+[Interactive Bash](.bashrc) uses vi editing, fzf and [Starship](.config/starship.toml). It starts tmux automatically in Alacritty and `xterm-256color` shells outside VS Code and existing tmux sessions.
+
+| Command | Action |
+| --- | --- |
+| `xcopy` | Copy standard input to the X11 clipboard. |
+| `NOTMUX=true alacritty` | Open a terminal without tmux. |
+| `tmuxt2` | Start a [second tmux server](.config/tmux/tmux.2.conf) on socket `syed-f2` with prefix `Ctrl+Space`. |
+| `nvi` | Open minimal Neovim without plugins or project sessions. |
+| `svim FILE` | Use minimal Neovim through `sudoedit`. [Check the editor path first](#set-up-neovim). |
+| `xt80x24`, `xt80x43`, `xt132x43` | Resize the active window to a preset pixel size. |
+| `n` / `N` in delta | Jump to the next or previous diff section. |
+
+Git uses minimal Neovim for commits and `zdiff3` conflict markers. Add local Bash aliases to `~/.bash_aliases`.
+
+## Desktop shortcuts
+
+**Super** is the Windows key. These shortcuts work in both i3 and IceWM.
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+Enter` | Alacritty. Use `Alt+Enter` to toggle fullscreen. |
+| `Super+D` | Applications. Press again to close. |
+| `Super+Space` | Switch between open windows. |
+| `Ctrl+Alt+V` | [Clipboard history](#clipboard-history) |
+| `Super+Shift+T` | [Tray menus](.local/bin/rofi-tray) |
+| `Super+Shift+N` | [Wi-Fi](.local/bin/rofi-wifi) |
+| `Super+Shift+B` | [Bluetooth](.local/bin/rofi-bluetooth) |
+| `Super+F` | Toggle fullscreen for the focused window. |
+| `Super+Shift+Q` | Close the focused window. |
+| `Super+Shift+R` | Restart the window manager. |
+| `Super+Shift+E` | Log out after confirmation. |
+| `AltGr+4` | Type ₹ using Right Alt. |
+
+### Rofi menus
+
+- **Session actions** — Press `Super+D` and search for **Lock Screen**, **Log Out**, **Restart** or **Shut Down**. **Restart reboots the computer.**
+- **Wi-Fi** — Select a network to connect or disconnect. Use **More settings** for hidden or enterprise networks.
+- **Bluetooth** — Select a paired device to toggle its connection or choose **Scan for new devices** to pair one.
+- **Tray** — Search for **Open** or a submenu action. XEmbed-only icons have no Rofi menu.
+
+### Notifications
+
+| Shortcut or mouse button | Action |
+| --- | --- |
+| `Super+n` / right click | Close the newest notification or the one clicked. |
+| `Super+Ctrl+n` / middle click | Close all. |
+| `Super+grave` | Recall the last notification from history. |
+| `Super+Shift+grave` | Show actions for the newest notification in Rofi. |
+| Left click | Run the default action and close the notification. |
+
+### Screenshots and hardware keys
+
+| Key | Action |
+| --- | --- |
+| `Print Screen` or `Super+Shift+S` | Save the whole screen. |
+| `Ctrl+Print Screen` or `Ctrl+Super+Shift+S` | Drag to select an area. Release to save or press `Esc` to cancel. |
+| Calculator | Open MATE Calculator. |
+| Volume / brightness | Adjust by 5%. Raising volume unmutes the output. |
+| Speaker / mic mute | Toggle output or input independently. |
+| Play / Pause / Next / Previous | Control the first player listed by `playerctl`. |
+
+[Flameshot](.config/flameshot/flameshot.ini) saves PNGs in `Screenshots` under the XDG Pictures directory. [Install the apps](#default-applications) to enable screenshots and the calculator.
+
+### Locking and battery
+
+- Run `loginctl lock-session` to lock immediately. Both sessions lock on suspend or after 15 minutes idle. The screen powers down after 16 minutes.
+- A persistent keyboard or pointer grab can delay locking beyond the sleep inhibitor timeout. Without a cached BitDay image, the lock screen uses a solid background.
+- [Optional idle suspend](.local/bin/battery-idle-suspend) runs after an hour idle only when the system battery is discharging and external power is offline.
+- Check `upower -d` for the critical battery action. **This laptop powers off at the action threshold.** Save work before then.
+
+## i3 cheatsheet
+
+Hold `Super` to reveal the bar. Hold it while dragging to move a floating window. Click the clock to open the calendar.
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+h/j/k/l` or `Super+Arrow` | Focus left, down, up or right. Add `Shift` to move the window. |
+| `Super+Tab` | Return to the previous window on this workspace, including floating windows. |
+| `Super+a` | Focus the parent container. |
+| `Super+b` / `Super+v` | Set the next split to horizontal or vertical. |
+| `Super+s` / `Super+w` / `Super+e` | Stack, use tabs or toggle the split direction. |
+| `Super+Shift+Space` / `Super+t` | Toggle floating or switch focus between tiled and floating windows. |
+| `Super+1` through `Super+0` | Switch to workspaces 1 through 10. Add `Shift` to send the window there. |
+| `Super+Shift+Minus` / `Super+Minus` | Move to the scratchpad or show a scratchpad window. |
+| `Super+r` | Resize using `h/j/k/l` or arrows. Exit with `Enter`, `Esc` or `Super+r`. |
+| `Super+c` | Toggle the calendar. |
+| `Super+Shift+c` | Reload the [i3 config](.config/i3/config). |
+
+## IceWM cheatsheet
+
+Move the pointer to the bottom edge to reveal the panel. Click the clock for a calendar, scroll over workspace numbers to switch, or click the far-right strip to show the desktop.
+
+| Shortcut | Action |
+| --- | --- |
+| `Super+A` | Open the [IceWM menu](.config/icewm/menu). |
+| `Super+L` | Lock the screen. In i3 this key focuses right. |
+| `Super+Tab` | Return to the previous window. Hold Super and repeat Tab to cycle, adding Shift to reverse. |
+| `Ctrl+Alt+Esc` | Open IceWM’s window list. |
+| `Super+1` through `Super+4` | Switch workspaces. Add Shift to bring the window along. |
+| `Super+Left` / `Super+Right` | Tile left or right. |
+| `Super+Up` / `Super+Down` | Maximize or restore. |
+| `Super` + left drag | Move the window. |
+| `Super` + right drag | Resize near a corner. |
+| `Alt+F8` | Resize with arrows and press `Enter` to finish. |
+| `Alt+F4` | Close the window. |
+
+To resize by dragging, grab just outside an IceWM frame or just inside a GTK header-bar window. Keep Picom and `Alpha=1` enabled for the invisible resize border.
+
+## Clipboard history
+
+Press **`Ctrl+Alt+V`** to open [clipmenu](#install-clipmenu). It records explicit text copies such as `Ctrl+C` or Neovim’s `"+y`. Selecting text for middle-click paste uses PRIMARY and skips history.
+
+**History survives reboots in plaintext, including passwords.** Before copying sensitive text, run `clipctl disable`. When finished, run `xsel --clipboard --clear` before `clipctl enable`.
+
+| In the menu | Effect |
+| --- | --- |
+| `Enter` | Copy the selected text to CLIPBOARD for pasting. |
+| `Esc` | Close the menu without selecting a copy. |
+| `Shift+Delete` | Delete the highlighted entry and reopen at the same row. |
+| `Ctrl+Shift+Delete` | Open the clearing menu with **Cancel** selected. |
+| **Clear history and clipboard** | Clear the active CLIPBOARD selection, then delete the history. |
+| **Clear history only** | Keep the current copy available. It can return to history when `clipmenud` restarts. |
+
+Check recording with `clipctl status` and locate saved entries with `clipctl cache-dir`. Clearing history leaves PRIMARY and copies held by other applications intact.
+
+[Back to contents](#contents)
+
+## Link the dotfiles
+
+GNU Stow links this checkout into your home directory. The clone command assumes GitHub SSH access. Create the writable directories first to keep generated files and installed binaries outside the checkout.
 
 ```sh
 sudo apt install git stow tmux fzf starship git-delta xclip wmctrl xdotool neovim
@@ -20,60 +333,84 @@ cd ~/dotfiles
 stow --simulate --verbose .
 ```
 
-Review the preview before linking. Back up conflicting files such as `~/.bashrc` and `~/.gitconfig`. Check the Git identity and credential username in [`.gitconfig`](.gitconfig) and the absolute `PNPM_HOME` in [`.bashrc`](.bashrc). [Stow’s ignore list](.stow-local-ignore) excludes the README, `docs/`, `etc/`, `.config/vim` and backup names ending in `bak` or `old`. Stow can also link untracked files.
+Check the Stow preview for conflicts before linking.
+
+- Back up conflicting files, especially `~/.bashrc` and `~/.gitconfig`.
+- Check the Git identity and credential username in [`.gitconfig`](.gitconfig) and `PNPM_HOME` in [`.bashrc`](.bashrc).
+- Check for untracked files. Stow can link them too. The [ignore list](.stow-local-ignore) excludes `docs/` and `etc/`.
 
 ```sh
 cd ~/dotfiles
 stow .
 ```
 
-Open a new terminal to load Bash’s aliases and `PATH`. Repeat the preview and linking steps when a pull adds files. Review the optional [system files](#system-files) separately.
+Open a new terminal to load the aliases and `~/.local/bin`. Repeat the preview and linking steps when a pull adds files.
 
-### Bash and Git
+## Set up Neovim
 
-Interactive Bash uses vi editing, fzf bindings and the [Starship prompt](.config/starship.toml). It adds `~/.local/bin` to `PATH`, loads `~/.bash_aliases` and NVM when present, and [starts tmux](#my-tmux-cheatsheet) in matching terminals. The shell directs Go and Cargo to install executables under `~/.local/bin`.
-
-| Command | Action |
-| --- | --- |
-| `xcopy` | Copy standard input to the X11 clipboard. |
-| `xt80x24`, `xt80x43`, `xt132x43` | Request a fixed pixel size for the active window using `wmctrl` and `xdotool`. |
-| `nvi`, `svim` | Use the [minimal Neovim profile](#profiles) directly or through `sudoedit`. Check the editor path for `svim` first. |
-| `tmuxt2` | Open a new session on the [second tmux server](#status-and-theme). |
-
-Git uses `delta` for diffs and interactive staging, `zdiff3` conflict markers and Neovim as its editor. In delta, `n` and `N` move between diff sections.
-
-## System files
-
-Stow skips [`etc/`](etc/). Review these machine-wide settings and copy the files you want into `/etc`. Repeat the copy after editing them in the checkout.
-
-| File under `etc/` | Effect |
-| --- | --- |
-| [`systemd/logind.conf.d/power-key.conf`](etc/systemd/logind.conf.d/power-key.conf) | A power-button press suspends the machine when logind handles it. |
-| [`X11/xorg.conf.d/50-touchpad.conf`](etc/X11/xorg.conf.d/50-touchpad.conf) | Enables tap-to-click, tap-and-drag, natural scrolling and disable-while-typing on libinput touchpads in X11. |
-| [`UPower/UPower.conf.d/60-battery-low.conf`](etc/UPower/UPower.conf.d/60-battery-low.conf) | Sets the low-battery threshold to 10%. Critical and action thresholds are unchanged. |
+Use Neovim **0.12 or newer**. For the full profile, install the search and build tools, then launch Neovim to let [lazy.nvim](.config/nvim/lua/config/lazy.lua) download plugins.
 
 ```sh
-cd ~/dotfiles
-sudo install -Dm644 etc/systemd/logind.conf.d/power-key.conf /etc/systemd/logind.conf.d/power-key.conf
-sudo install -Dm644 etc/X11/xorg.conf.d/50-touchpad.conf /etc/X11/xorg.conf.d/50-touchpad.conf
-sudo install -Dm644 etc/UPower/UPower.conf.d/60-battery-low.conf /etc/UPower/UPower.conf.d/60-battery-low.conf
-sudo systemctl restart upower
+sudo apt install ripgrep build-essential curl unzip tree-sitter-cli
+nvim
 ```
 
-Start a new X session for the touchpad settings. Reboot to apply the power-key change.
+| Command | Check |
+| --- | --- |
+| `:Lazy` | Plugin installation |
+| `:Mason` | Language servers and formatters |
+| `:checkhealth` | Missing dependencies |
 
-## Desktop setup
+Install the runtimes your projects need, such as Node.js and npm, a JDK, Go or Python with venv support. Flow needs a local installation for `npx --no-install flow lsp`.
 
-Start with a working X11 login through LightDM, a systemd user session and either PipeWire with `pipewire-pulse` or PulseAudio. After [linking the dotfiles](#link-the-dotfiles), follow these steps for either window manager.
+### Minimal profile
 
-1. Install the shared packages and fonts below and the packages for your chosen desktop.
-2. Install the [theme assets](#desktop-lightdark-switching) and run the generators. For IceWM, check the [Firefox shortcut](#icewm-session) too.
-3. Extract the [BitDay images](#wallpaper-bitday) and [build clipmenu](#install-clipmenu) if using those services.
-4. Enable the [session services](#session-services), log out, then choose **i3** or **IceWM Session** in LightDM.
+`NVIM_MINIMAL=1 nvim` (alias `nvi`) skips plugins, language servers and sessions. Both profiles support window navigation, `,bd`, `,yp`, diagnostics and `<Esc><Esc>` in terminals.
 
-### Packages and fonts
+The `svim` alias expects `~/.local/bin/nvim`. For Debian's `/usr/bin/nvim`, edit the alias or use this command.
 
-Both sessions use `csd-clipboard` from `cinnamon-settings-daemon` to [keep clipboard contents](#clipboard-history-clipmenu) after an application closes.
+```sh
+SUDO_EDITOR="env NVIM_MINIMAL=1 /usr/bin/nvim" sudoedit /etc/some-file
+```
+
+### Project sessions
+
+[Sessions](.config/nvim/lua/sessions.lua) live in `~/.local/share/nvim/sessions/`, grouped by working directory.
+
+- `nvim` restores the session. `nvim file` and `nvim .` open the requested path instead.
+- Only the first instance in a directory saves on exit, even if launched with file arguments.
+- Piped input and launches in `$HOME` skip sessions. Quitting with only terminal or unnamed buffers preserves the previous session.
+- **Use `nvi` in untrusted projects.** Bare `nvim` can source `.nvim/session.vim` when the central session has no buffers. It removes the local file even if Neovim restores the central session, unless restoration fails.
+
+### Formatters
+
+Install Prettier or prettierd and shfmt separately. Conform falls back to the language server when no configured formatter is available.
+
+| File type | Formatter |
+| --- | --- |
+| Lua | `stylua` via Mason |
+| Java (manual) | `palantir-java-format` via Mason |
+| JavaScript, JSX, TypeScript, TSX, JSON, Astro | First available of `prettierd` and `prettier` |
+| Shell (`sh`) | `shfmt` |
+
+### AI backends
+
+| Backend | Configured model | Requirement |
+| --- | --- | --- |
+| `deepseek` (default) | `deepseek-v4-flash` | `~/.config/llm/secrets/deepseek` |
+| `mistral` | `codestral-2508` | `~/.config/llm/secrets/mistral-free` |
+| `qwen` | `qwen/qwen3-coder` via OpenRouter | `~/.config/llm/secrets/openrouter` |
+| `claude` | `haiku` | Authenticated `claude` CLI on `PATH` |
+
+HTTP backends require `curl`. If the DeepSeek key is missing, suggestions fall back to the Claude CLI. Without either, Neovim skips the suggestion commands. To choose another default, edit `backend` in [autocomplete.lua](.config/nvim/lua/autocomplete.lua).
+
+Selection edits require `curl` and a readable OpenRouter key at startup. Review [what gets sent](#ai-suggestions-and-edits) before using either feature.
+
+## Desktop packages and fonts
+
+Start with a working X11 login through LightDM, a systemd user session and PipeWire with `pipewire-pulse` or PulseAudio. [Link the dotfiles](#link-the-dotfiles) first.
+
+### Shared packages
 
 ```sh
 sudo apt install i3lock dex snixembed xss-lock picom xwallpaper imagemagick \
@@ -87,7 +424,9 @@ sudo apt install i3lock dex snixembed xss-lock picom xwallpaper imagemagick \
   xdg-utils unzip
 ```
 
-Install either or both desktops. IceWM uses `i3lock` for locking and can run independently of i3.
+### Window manager
+
+Install either or both. IceWM uses `i3lock` and runs independently of i3.
 
 ```sh
 # i3
@@ -98,246 +437,16 @@ sudo apt install --no-install-recommends icewm libgtk-3-bin nemo engrampa gir1.2
   gir1.2-gdkpixbuf-2.0 librsvg2-common
 ```
 
-Install `DroidSansMNerdFont-Regular.otf` and `DroidSansMNerdFontPropo-Regular.otf` from [DroidSansMono Nerd Fonts](https://www.nerdfonts.com/font-downloads) in `~/.local/share/fonts/` and run `fc-cache -f`. Alacritty uses the regular face. i3bar uses Propo for icons alongside Noto Sans.
+For IceWM, check the [Firefox toolbar shortcut](.config/icewm/toolbar). It runs `gtk-launch firefox` and needs `firefox.desktop`. If you have `firefox-esr.desktop`, change the last argument to `firefox-esr`.
 
-### Session services
+### Fonts
 
-Run these commands as the desktop user. Omit the optional units you skipped. The next matching login starts the enabled services. The theme service generates the configuration that xsettingsd reads at startup.
+Download [DroidSansMono Nerd Fonts](https://www.nerdfonts.com/font-downloads). Install these files in `~/.local/share/fonts/` and run `fc-cache -f`.
 
-```sh
-systemctl --user daemon-reload
-systemctl --user enable theme-switch.service theme-switch.timer picom.service \
-  xsettingsd.service snixembed.service csd-clipboard.service
+- `DroidSansMNerdFont-Regular.otf` for Alacritty
+- `DroidSansMNerdFontPropo-Regular.otf` for i3bar icons
 
-# i3 only
-systemctl --user enable i3-focus-last.service i3-nm-applet.service
-
-# Optional wallpaper, clipboard history and battery idle suspend
-systemctl --user enable bitday-wallpaper.service clipmenud.service battery-idle-suspend.service
-```
-
-The [i3 login script](.local/bin/i3-session) and [IceWM startup hook](.config/icewm/startup) call [`wm-session-start`](.local/bin/wm-session-start). It exports the display and desktop to systemd and D-Bus, starts the [lock watcher](#locking) for this login and activates the desktop target. Then `dex` launches XDG autostart entries, including the authentication agent.
-
-Both [i3](.config/systemd/user/i3-session.target) and [IceWM](.config/systemd/user/icewm-session.target) pull in [`wm-session.target`](.config/systemd/user/wm-session.target). This target starts `poweralertd`, the enabled shared services and `graphical-session.target`. The latter runs theme switching and clipboard history. At logout, the i3 script or [IceWM shutdown hook](.config/icewm/shutdown) stops the desktop target and lock watcher. Log out before switching desktops. Concurrent sessions under one account share the same user service manager and D-Bus session bus.
-
-### Installation checks
-
-In the new session, use Bash to check the targets, [Picom](#compositor-picom), tray and lock watcher. Expect one `xss-lock` sleep inhibitor for the session. In i3, also check `systemctl --user is-active i3-focus-last.service i3-nm-applet.service`.
-
-```bash
-systemctl --user is-active "${XDG_CURRENT_DESKTOP,,}-session.target" wm-session.target \
-  picom.service snixembed.service "i3-lock@$XDG_SESSION_ID.service"
-systemctl --user --failed
-systemd-inhibit --list
-journalctl --user -b -u theme-switch -u picom -u snixembed
-```
-
-Check the i3 config with `i3 -C -c ~/.config/i3/config`. After changing unit files, run `systemctl --user daemon-reload` and restart the affected units.
-
-## i3 session
-
-[The i3 config](.config/i3/config) uses **Super** (the Windows key) as `$mod`. Hold Super to show the bottom bar. Urgent workspaces also reveal it. See [shared controls](#shared-controls) for audio, notifications and locking and [Rofi](#rofi-launcher) for applications and device menus.
-
-| Shortcut | Action |
-| --- | --- |
-| `Super+c` | Toggle gsimplecal. You can also hold Super and [left-click the date or time](.config/i3status/clicks). |
-| `Super+h/j/k/l` or `Super+Arrow` | Focus left, down, up or right. Add `Shift` to move the window. |
-| `Super+Tab` | Return to the previous window on this workspace, including floating windows. |
-| `Super+a` | Focus the parent container. |
-| `Super+b` / `Super+v` | Set the next split to horizontal or vertical. |
-| `Super+s` / `Super+w` / `Super+e` | Stack, use tabs or toggle the split direction. |
-| `Super+f` / `Super+Shift+q` | Toggle fullscreen or close the window. |
-| `Super+Shift+Space` / `Super+t` | Toggle floating or switch focus between tiled and floating windows. |
-| `Super+1` through `Super+0` | Switch to workspaces 1 through 10. Add `Shift` to send the window there. |
-| `Super+Shift+Minus` / `Super+Minus` | Move to the scratchpad or show a scratchpad window. |
-| `Super+r` | Resize using `h/j/k/l` or arrows. Exit with `Enter`, `Esc` or `Super+r`. |
-| `Super+Shift+c` / `Super+Shift+r` | Reload the config or restart i3 in place. Login commands run once per session. |
-| `Super+Shift+e` | Ask to exit i3 and end the X session. |
-
-[`i3-focus-last`](.local/bin/i3-focus-last) tracks recent focus events for `Super+Tab`. After focusing a parent it treats the last focused child as current. Restarting i3 resets the history, so the first switch uses the layout tree’s focus order.
-
-* Focus follows clicks and keyboard commands. Hold Super to drag a floating window. Tiled windows have a one-pixel border that disappears for a lone window. Floating windows have no border.
-* [i3status](.config/i3status/config) shows Wi-Fi, volume, battery percentage relative to the last full charge, remaining time and the clock. The tray appears on the primary output.
-
-## IceWM session
-
-Choose **IceWM Session** in LightDM after [desktop setup](#desktop-setup). The [startup hook](.config/icewm/startup) launches `nemo-desktop` once per login to show desktop icons. The [GTK 3 stylesheet](.config/gtk-3.0/gtk.css) adds a shadow to keep icon labels legible against bright wallpapers. Right-click the desktop for Nemo’s context menu.
-
-Press `Super+A` to open the [IceWM menu](.config/icewm/menu). **Applications** opens Rofi. The menu also has a window switcher, terminal, files, volume controls, network and Bluetooth menus, clipboard history and display settings.
-
-Move the pointer to the bottom edge to reveal the panel, even in fullscreen. It hides when the pointer leaves. The panel background is 25% opaque with Picom blur. Icons, text and active buttons stay opaque.
-
-| Panel control | Action |
-| --- | --- |
-| Firefox, Files, Settings | Launch Firefox, open Nemo or jump to the [IceWM Settings submenu](.local/bin/icewm-settings). |
-| Workspace numbers 1–4 | Click or scroll to switch. Blue marks the active workspace. |
-| Grouped application icons | Select a window from the group. |
-| Clock beside the tray and battery | Click for a [calendar](.local/bin/icewm-calendar). Press Escape or click outside to dismiss it. |
-| Far-right strip | Show the desktop. |
-
-The [toolbar](.config/icewm/toolbar) runs `gtk-launch firefox`. It requires a `firefox.desktop` launcher, which this repository does not supply. If your browser uses a different desktop ID, change the last argument on the Firefox line to match it, for example `firefox-esr` for `firefox-esr.desktop`.
-
-### Window controls
-
-The [preferences](.config/icewm/preferences) define window actions and [keys](.config/icewm/keys) launch programs. The [shared controls](#shared-controls) and [Rofi shortcuts](#rofi-launcher) work here too.
-
-| Action | Control |
-| --- | --- |
-| Move | Drag the title bar or hold `Super` and left-drag inside the window. |
-| Resize | Drag an edge or corner of a restored window, or hold `Super` and right-drag near a corner. |
-| Resize by keyboard | Press `Alt+F8`, use the arrows and press `Enter`. |
-| Tile left or right | `Super+Left` / `Super+Right` |
-| Maximize or restore | `Super+Up` / `Super+Down` |
-| Switch windows on this workspace | Tap `Super+Tab` to return to the previous window. Hold `Super` and press `Tab` to cycle forward or `Shift+Tab` to cycle backward. |
-| Change workspace | `Super+1` through `Super+4`. Add `Shift` to take the window along. |
-| Open the IceWM menu | `Super+A` |
-| Show IceWM’s native WindowList | `Ctrl+Alt+Esc` |
-| Toggle fullscreen | `Super+F` |
-| Close | `Alt+F4` or `Super+Shift+Q` |
-| Lock | `Super+L` |
-| Restart IceWM or log out | `Super+Shift+R` / `Super+Shift+E` |
-
-Both [Orchis themes](#desktop-lightdark-switching) use a dark 32 px title bar with close, minimize and maximize on the left. Grab just **outside** the visible edge of an IceWM frame or just **inside** a GTK header-bar window. Keep `Alpha=1` and Picom enabled. Setting the IceWM border size to zero disables mouse resizing at the edges.
-
-[The Picom shader](.config/picom/icewm-frame.glsl) hides the 5 px resize border while keeping the drop shadow. Windows with this frame retain transparency without background blur. [`.xsessionrc`](.xsessionrc) writes separate GTK resize styles at login.
-
-## Shared controls
-
-In both i3 and IceWM, `Super+Enter` opens Alacritty and `Alt+Enter` toggles its fullscreen mode. The US keyboard layout uses Right Alt as AltGr, with `AltGr+4` for ₹. Key repeat starts after 500 ms at 33 repeats per second.
-
-### Locking
-
-Choose **Lock Screen** in Rofi or run `loginctl lock-session`. `xss-lock` also handles suspend and the X screensaver, set to 15 minutes of inactivity. The screen powers down after 16 minutes idle.
-
-If [`i3-lock@.service`](.config/systemd/user/i3-lock@.service) cannot start, the login script launches `xss-lock` directly. Systemd restarts a failed supervised watcher after any surviving locker exits.
-
-[`i3-lock`](.local/bin/i3-lock) dismisses the user’s Rofi menus on the current display, passes the sleep inhibitor to `i3lock` and retries locker failures. The inhibitor has a timeout. A persistent keyboard or pointer grab can still delay locking beyond that timeout.
-
-In both i3 and IceWM, each monitor shows a white padlock above the password indicator on a blurred, dimmed [BitDay](#wallpaper-bitday) background. The wallpaper service prepares `$XDG_RUNTIME_DIR/bitday-lock.png` whenever the wallpaper or display layout changes, so locking never waits for ImageMagick. `i3lock` keeps that image until unlock. If the image is unavailable, it locks with a solid dark background.
-
-### Compositor (Picom)
-
-[`picom.service`](.config/systemd/user/picom.service) selects a desktop profile for Picom 13. The [i3 profile](.config/picom/i3.conf) links to the [shared GLX configuration](.config/picom/picom.conf) with vsync, shadows, fades and background blur. The [IceWM profile](.config/picom/ICEWM.conf) adds a softer shadow offset 12 px down.
-
-Rofi uses 12 px corners. Dunst and standard GTK popup menus use 9 px corners. Menus and tooltips appear immediately. After editing the profile or shader, reload it with `systemctl --user restart picom.service`.
-
-### Notifications (Dunst)
-
-D-Bus starts Dunst on demand. [`dunstrc`](.config/dunst/dunstrc) displays up to five notifications at the top right of the monitor with keyboard focus. Low urgency lasts five seconds, normal lasts eight and critical stays until dismissed. The history holds 30 notifications.
-
-| Shortcut or mouse button | Action |
-| --- | --- |
-| `Super+n` / right click | Close the newest notification or the one clicked. |
-| `Super+Ctrl+n` / middle click | Close all. |
-| `Super+grave` | Recall the last notification from history. |
-| `Super+Shift+grave` | Show actions for the newest notification in Rofi. |
-| Left click | Run the default action and close the notification. |
-
-### Default applications and screenshots
-
-Both sessions use [`default-apps`](.local/bin/default-apps). Install the applications and run the script once after linking the dotfiles. It updates the listed file types in `~/.config/mimeapps.list` and leaves other associations alone.
-
-```sh
-sudo apt install mirage atril neovim nemo engrampa vlc mate-calc flameshot \
-  xdg-user-dirs xdg-utils
-default-apps apply
-xdg-mime query default image/png
-```
-
-To switch viewers, edit the desktop entry ID at the top of the script and run `default-apps apply` again. Changes to the commands for hardware keys take effect on the next press.
-
-| Key | Action |
-| --- | --- |
-| Calculator | Open MATE Calculator. |
-| Print Screen | Save the whole screen. |
-| Ctrl+Print Screen | Drag to select an area. Release to save or press Escape to cancel. |
-
-PNGs go into `Screenshots` under the XDG Pictures directory. [Flameshot](.config/flameshot/flameshot.ini) uses X11 capture because the GTK portal lacks a screenshot backend.
-
-Both window managers also bind `Super+Shift+S` and `Ctrl+Super+Shift+S` for keyboards that send `Super+Shift+S` when you press Print Screen.
-
-### Hardware keys
-
-[`osd`](.local/bin/osd) updates one Dunst popup per control. It disappears after 1.5 seconds and stays out of notification history.
-
-* Volume keys adjust the default output in five-percentage-point steps up to 100%. Raising volume unmutes it. Speaker and microphone mute keys toggle the default output and input independently.
-* Brightness keys adjust the backlight by 5% and keep the minimum above zero.
-* Play and Pause both toggle playback. Next and Previous skip tracks. `playerctl` targets the first listed player.
-
-### Battery
-
-`poweralertd` reports charger changes and UPower warnings. The [optional UPower setting](#system-files) sets the low threshold to 10%. **This laptop reports `PowerOff` as its critical action.** Check `upower -d` on your machine and save work before the action threshold.
-
-After an hour idle, `xautolock` runs [`battery-idle-suspend`](.local/bin/battery-idle-suspend) if the service is enabled. It suspends only with a discharging system battery and no online external supply. Peripheral batteries are ignored. Unknown power states skip suspend. Unplugging after an idle check on AC does not trigger an immediate suspend.
-
-## Rofi launcher
-
-[`rofi-launcher`](.local/bin/rofi-launcher) reads the [desktop mode](#desktop-lightdark-switching) on each launch. It uses `kanagawa-wave` in dark mode and Rofi’s bundled `gruvbox-light` otherwise. [`compact.rasi`](.config/rofi/themes/compact.rasi) sets the layout and 75% background opacity. [`rofi-dmenu`](.local/bin/rofi-dmenu) uses the same styling for scripted menus.
-
-| i3 and IceWM | Opens |
-| --- | --- |
-| `Super+D` | Applications. Press again to close. |
-| `Super+Space` | Open windows |
-| `Ctrl+Alt+V` | [Clipboard history](#clipboard-history-clipmenu) |
-| `Super+Shift+T` | [Tray menus](.local/bin/rofi-tray) |
-| `Super+Shift+N` | [Wi-Fi](.local/bin/rofi-wifi) |
-| `Super+Shift+B` | [Bluetooth](.local/bin/rofi-bluetooth) |
-
-### Tray and device menus
-
-* **Tray.** Search for an application’s **Open** action or a submenu item. [snixembed](.config/systemd/user/snixembed.service) provides the StatusNotifier watcher and displays tray icons. Applications that only use XEmbed appear in the tray but have no D-Bus menu for Rofi.
-* **Wi-Fi.** Connect, disconnect, toggle Wi-Fi or forget a saved network. Scans append new networks as they appear. New personal networks prompt for a password. **More settings** opens `nm-connection-editor` for hidden, enterprise and other advanced connections.
-* **Bluetooth.** Select a paired device to connect or disconnect. **Scan for new devices** lets you pair, trust and connect a new device. The menu also supports removing devices and turning Bluetooth on or off. `blueman-applet` handles pairing prompts.
-
-In i3, [`i3-nm-applet.service`](.config/systemd/user/i3-nm-applet.service) runs a hidden NetworkManager applet for authentication. The [autostart entry](.config/autostart/nm-applet.desktop) excludes i3 and allows the regular applet in IceWM. i3 floats and centers NetworkManager and Blueman settings windows.
-
-To hide Blueman’s tray icon, check `gsettings get org.blueman.general plugin-list`. For an empty list, run `gsettings set org.blueman.general plugin-list '["!StatusIcon"]'`. Otherwise add `!StatusIcon` while preserving the existing entries.
-
-### Session actions
-
-Search the application list for **Lock Screen**, **Log Out**, **Restart** or **Shut Down**. The [desktop entries](.local/share/applications) select commands by desktop. Locking is immediate. IceWM confirms logout itself. i3 logout and both desktops’ power actions use [`rofi-confirm`](.local/bin/rofi-confirm) with **No** selected.
-
-**Restart reboots the computer.** Use `Super+Shift+R` to restart only the window manager.
-
-## Clipboard history (clipmenu)
-
-**Ctrl+Alt+V** opens text history in Rofi. [`clipmenu.conf`](.config/clipmenu/clipmenu.conf) records explicit CLIPBOARD copies such as `Ctrl+C`, terminal `Ctrl+Shift+C` and Neovim `"+y`. It deduplicates entries and skips PRIMARY (select and middle-click).
-
-**History persists across reboots in plaintext.** No password-manager exclusion is configured. Before copying sensitive text, run `clipctl disable`. Clear the current selection with `xsel --clipboard --clear` before running `clipctl enable`. Use `clipctl status` to check recording and `clipctl cache-dir` to locate the history under `~/.local/state/`.
-
-### Install clipmenu
-
-Build [clipmenu](https://github.com/cdown/clipmenu#manual-installation) outside the checkout. The [service](.config/systemd/user/clipmenud.service) and [Rofi wrapper](.local/bin/clipmenu-rofi) expect the executables in `~/.local/bin`.
-
-```sh
-sudo apt install build-essential libx11-dev libxfixes-dev rofi xsel
-mkdir -p ~/src ~/.local/state
-git clone https://github.com/cdown/clipmenu.git ~/src/clipmenu
-make -C ~/src/clipmenu PREFIX="$HOME/.local" install
-```
-
-Enable `clipmenud.service` with the [session services](#session-services). To start it in an existing graphical session, run `systemctl --user start clipmenud.service`. Disable any other clipboard history manager.
-
-### Using the history
-
-| In the menu | Effect |
-| --- | --- |
-| `Enter` | Copy the selected text to CLIPBOARD for pasting. |
-| `Esc` | Close the menu without selecting a copy. |
-| `Shift+Delete` | Delete the highlighted entry and reopen at the same row. |
-| `Ctrl+Shift+Delete` | Open the clearing menu with **Cancel** selected. |
-| **Clear history and clipboard** | Clear the active CLIPBOARD selection, then delete the history. |
-| **Clear history only** | Keep the current copy available. It can return to history when `clipmenud` restarts. |
-
-[`clipmenu-clip`](.local/bin/clipmenu-clip) saves and restores PRIMARY text when selecting an entry. It cannot restore non-text PRIMARY data. Both clearing options leave PRIMARY alone. In i3 and IceWM, `csd-clipboard.service` retains the formats that applications hand over on exit, including file copies. History and the active clipboard are separate.
-
-Use `clipdel -d '<regex>'` to delete matching history entries. Deleting history leaves copies held by other applications intact.
-
-## Desktop light/dark switching
-
-[`theme-switch`](.local/bin/theme-switch) selects light at 06:00 and dark at 18:00 local time. The [service](.config/systemd/user/theme-switch.service) runs at graphical login and the [timer](.config/systemd/user/theme-switch.timer) handles scheduled changes. Run `theme-switch light` or `theme-switch dark` to override the mode until the next automatic run. Use `theme-switch auto` to return to the clock immediately.
-
-### Theme assets
+## Themes
 
 Install [Orchis](https://github.com/vinceliuice/Orchis-theme) under `~/.themes/` and [Flat Remix](https://github.com/daniruiz/flat-remix) under `~/.local/share/icons/`. The scripts expect these directory names.
 
@@ -347,9 +456,11 @@ Install [Orchis](https://github.com/vinceliuice/Orchis-theme) under `~/.themes/`
 | GTK 4 CSS source | `Orchis-Light-Compact` | `Orchis-Dark-Compact` |
 | Desktop icons | `Flat-Remix-Black-Light` | `Flat-Remix-Grey-Dark` |
 
-IceWM also needs **`Flat-Remix-Black-Dark`** for menu and toolbar icons in both modes. If `Flat-Remix-Black-Light-darkPanel` exists, IceWM uses it for daytime GTK icons so tray icons remain visible on the dark panel.
+IceWM also requires `Flat-Remix-Black-Dark` for menu and toolbar icons.
 
-Back up custom `gtk.css`, `gtk-dark.css` and `assets` under `~/.config/gtk-4.0/` before generating the combined stylesheet. Move an existing real `assets` directory aside so the generator can create its symlink. Run these commands after installing or updating the theme assets.
+**Back up `gtk.css`, `gtk-dark.css` and `assets` in `~/.config/gtk-4.0/` first.** Move any real `assets` directory aside so the generator can create its symlink.
+
+Run the generators after installing or updating the assets. The IceWM generator requires ImageMagick 7.
 
 ```sh
 ~/.local/bin/orchis-adw-combine
@@ -358,279 +469,122 @@ Back up custom `gtk.css`, `gtk-dark.css` and `assets` under `~/.config/gtk-4.0/`
 ~/.local/bin/orchis-icewm
 ```
 
-[`orchis-adw-combine`](.local/bin/orchis-adw-combine) combines both GTK 4 palettes and imports the session’s resize styles. [`orchis-icewm`](.local/bin/orchis-icewm) builds title bars, panel backgrounds, padded menu icons and tooltip styles under `~/.config/icewm/themes/Orchis/`. It uses ImageMagick 7, GTK’s symbolic icon encoder and Python GdkPixbuf bindings. Rerun the IceWM generator after changing Flat Remix. In an active IceWM session, press `Super+Shift+R` to reload regenerated files.
+### Switch appearance
 
-### What switches
+[Theme switching](.local/bin/theme-switch) runs at login and at 06:00 and 18:00 local time.
 
-* **Desktop.** IceWM restarts its window manager when the selected palette changes. i3 reloads its [X resources](.config/i3). Dunst reads the generated `~/.config/dunst/dunstrc.d/50-theme.conf`, including the icon theme and Rofi action menu.
-* **GTK and Qt.** The script combines [`base.conf`](.config/xsettingsd/base.conf) with the selected themes in `~/.local/state/theme-switch/xsettingsd.conf` and reloads xsettingsd. IceWM sets GTK window controls on the left. [`.xsessionrc`](.xsessionrc) selects the GTK 3 platform theme for Qt 5 and 6. [`.Xresources`](.Xresources) and xsettingsd specify 105.6 DPI and a 24 px Breeze cursor.
-* **Portals.** The [i3](.config/xdg-desktop-portal/i3-portals.conf) and [IceWM](.config/xdg-desktop-portal/icewm-portals.conf) configurations use the GTK portal by default and GNOME Keyring for secrets. The GTK portal shares the `org.gnome.desktop.interface` color scheme with browsers and libadwaita apps. The script also updates `~/.config/gtk-4.0/settings.ini` for other GTK 4 apps. Some applications need reopening.
-* **Editors and terminals.** Neovim, Rofi and tmux read `~/.local/state/theme-switch/mode`. [Alacritty](.config/alacritty/alacritty.toml) imports the generated `~/.local/state/theme-switch/alacritty.toml` link. Alacritty, i3 and Dunst use Gruvbox Light or Kanagawa. The default tmux server reloads its status colors and refreshes its cached background, which can take about 30 seconds.
-* **XTerm.** On the first interactive XTerm shell in a light or dark period, [`uxterm-setcolor`](.local/bin/uxterm-setcolor) loads the [XTerm palette](.config/X11) and tmux colors using the clock.
+| Command | Effect |
+| --- | --- |
+| `theme-switch light` | Use light mode until the next automatic run. |
+| `theme-switch dark` | Use dark mode until the next automatic run. |
+| `theme-switch auto` | Apply the scheduled mode immediately. |
 
-## Wallpaper (BitDay)
+- IceWM restarts when the palette changes. After regenerating its theme manually, press `Super+Shift+R`.
+- Neovim, Rofi and tmux read `~/.local/state/theme-switch/mode`. Choosing a Neovim `:colorscheme` pauses automatic changes.
+- Reopen apps that keep the old theme. The default tmux server can take about 30 seconds to refresh.
+- After editing a [Picom profile or shader](.config/picom), run `systemctl --user restart picom.service`.
 
-Choose the 1920×1080 wallpaper pack on [BitDay’s download page](https://www.bitday.me/download/). Run the following in the download directory, adjusting the archive name if needed. All 12 PNG filenames must match [`schedule.sh`](.config/bitday/schedule.sh).
+## Optional desktop features
+
+Skip ahead to [session services](#session-services) if you only need the base desktop.
+
+### Default applications
+
+Install the apps for the screenshot and calculator keys. Review the desktop IDs in [`default-apps`](.local/bin/default-apps) before applying them. The script updates the listed associations in `~/.config/mimeapps.list`.
+
+```sh
+sudo apt install mirage atril neovim nemo engrampa vlc mate-calc flameshot \
+  xdg-user-dirs xdg-utils
+default-apps apply
+xdg-mime query default image/png
+```
+
+### Install clipmenu
+
+Read the [clipboard privacy warning](#clipboard-history) first. Disable other history managers and build [clipmenu](https://github.com/cdown/clipmenu#manual-installation) outside this checkout.
+
+```sh
+sudo apt install build-essential libx11-dev libxfixes-dev rofi xsel
+mkdir -p ~/src ~/.local/state
+git clone https://github.com/cdown/clipmenu.git ~/src/clipmenu
+make -C ~/src/clipmenu PREFIX="$HOME/.local" install
+```
+
+Enable `clipmenud.service` below. The separate `csd-clipboard.service` keeps clipboard contents available after an application closes.
+
+### BitDay wallpaper
+
+Download the 1920×1080 pack from [BitDay](https://www.bitday.me/download/). In the download directory, adjust the archive name if needed and extract the images.
 
 ```sh
 mkdir -p ~/Pictures/walls/bitday
 unzip -j BitDay-1920x1080.zip '*[0-9][0-9]-*.png' -d ~/Pictures/walls/bitday -x '__MACOSX/*'
 ```
 
-i3 and IceWM share [`bitday-wallpaper`](.local/bin/bitday-wallpaper). Each ten-minute fade ends at the time listed in the schedule. During fades ImageMagick blends images every 15 seconds. Between fades the service checks the clock at least once a minute and leaves the current image in place. Display changes trigger a redraw with `xwallpaper`. After editing the schedule, run `systemctl --user restart bitday-wallpaper.service`.
+All 12 filenames must match [the schedule](.config/bitday/schedule.sh). Each ten-minute fade ends at the listed time. After edits, run `systemctl --user restart bitday-wallpaper.service`.
 
-On Debian, [`.xsessionrc`](.xsessionrc) adds `--nobg` to `icewm-session` so IceWM leaves the wallpaper to BitDay across restarts and theme changes. If you skip BitDay, configure another wallpaper setter for IceWM.
+If you skip BitDay, choose another wallpaper setter for IceWM. [`.xsessionrc`](.xsessionrc) disables IceWM’s built-in background.
 
-## My Neovim cheatsheet
+## Session services
 
-[![Neovim with mini.files, a floating editor, inline Git blame, definition preview and statusline](docs/images/neovim-overview.png)](docs/images/neovim-overview.png)
-
-The leader and local leader are both `,`. Press `,sf` for `<leader>sf`. Mappings are in [init.lua](.config/nvim/init.lua) and [plugins.lua](.config/nvim/lua/plugins.lua).
-
-### Profiles
-
-Use Neovim 0.12 or newer. The [base setup](#link-the-dotfiles) installs the editor. For the full profile, add search, build and Tree-sitter tools. [lazy.nvim](.config/nvim/lua/config/lazy.lua) downloads plugins on first launch.
+Run these commands as the desktop user. Omit the i3 units for an IceWM-only setup and enable only the optional services you want.
 
 ```sh
-sudo apt install ripgrep build-essential curl unzip tree-sitter-cli
-nvim
+systemctl --user daemon-reload
+systemctl --user enable theme-switch.service theme-switch.timer picom.service \
+  xsettingsd.service snixembed.service csd-clipboard.service
+
+# i3 only
+systemctl --user enable i3-focus-last.service i3-nm-applet.service
+
+# Optional services
+systemctl --user enable bitday-wallpaper.service
+systemctl --user enable clipmenud.service
+systemctl --user enable battery-idle-suspend.service
 ```
 
-Check `:Lazy` for plugin status, `:Mason` for language tools and `:checkhealth` for missing dependencies. Install the runtimes for the languages you use, such as Node.js and npm, a JDK, Go or Python with venv support.
+Log out and select **i3** or **IceWM Session** in LightDM. Log out before switching desktops because both use the same systemd user manager and D-Bus session bus.
 
-The minimal profile keeps shared settings and skips plugins, language servers and project sessions. Git uses it for commit messages.
+### Check the installation
 
-| Command | Profile |
-| --- | --- |
-| `nvim` | Full |
-| `NVIM_MINIMAL=1 nvim` or `nvi` | Minimal |
-| `svim /etc/some-file` | Minimal through `sudoedit`. This alias expects `~/.local/bin/nvim`. |
+Run these checks in Bash after login. Expect active services and one `xss-lock` sleep inhibitor for the session.
 
-The Debian package installs `/usr/bin/nvim`. Adjust the `svim` alias for that path or use `SUDO_EDITOR="env NVIM_MINIMAL=1 /usr/bin/nvim" sudoedit /etc/some-file`.
-
-### Sessions (full profile)
-
-[Sessions](.config/nvim/lua/sessions.lua) are keyed by working directory in `~/.local/share/nvim/sessions/`.
-
-* Bare `nvim` restores the session. `nvim file` and `nvim .` start with the requested files or directory.
-* Only the first instance in a directory saves on exit, even when launched with file arguments. The next launch can reclaim a stale PID lock.
-* Piped input and launches in `$HOME` skip sessions. Quitting with only unnamed or terminal buffers preserves the previous session.
-* **Use `nvi` in unfamiliar checkouts.** Bare `nvim` can execute a local `.nvim/session.vim` if there is no central session with buffers. A bare launch removes the local file even when the central session takes precedence, unless restoration fails.
-
-### Color schemes
-
-The full profile uses Nord on macOS. Elsewhere [`theme.lua`](.config/nvim/lua/theme.lua) watches the [desktop mode file](#desktop-lightdark-switching) and applies `kanagawa-wave` in dark mode or `gruvbox` in light mode. Without a mode file, startup uses dark from 18:00 to 06:00. Choosing a different scheme with `:colorscheme` suspends automatic changes. The minimal profile uses the built-in `default` scheme with a transparent background. It watches the mode file only when a valid mode exists at startup.
-
-### Automatic behaviors
-
-* Both profiles enable persistent undo, relative line numbers, smart-case search and a brief highlight on yank. Files reopen at the last cursor position except in commit and rebase buffers.
-* Outside macOS, holding a Visual selection still for 200 ms copies it to the `*` register (PRIMARY on X11).
-* The full profile starts with Tree-sitter folds open. When the language server supports it, pausing on a symbol highlights its references until the cursor moves.
-
-### Editor and windows
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `<Esc>` | Normal | Clears search highlighting. |
-| `<C-h>` / `<C-j>` / `<C-k>` / `<C-l>` | Normal | Focus the window to the left, below, above or right. |
-| `<leader>c` | Normal | Toggle the Tree-sitter context threshold between 1 and 18 lines in the full profile. |
-
-### Buffers and files
-
-| Key | Normal mode |
-| --- | --- |
-| `<leader>bd` | Close the other buffers. |
-| `<leader>yp` | Copy the path relative to the working directory to CLIPBOARD. |
-| `<leader><Tab>` / `<S-Tab>` | Cycle forward or backward through file buffers in the full profile. |
-| `<leader>l` | Switch to the last file buffer in the full profile. |
-| `<leader>E` | Toggle `mini.files` at the current file’s directory or the working directory for an unnamed buffer (full profile). |
-
-[Buffer cycling](.config/nvim/lua/bufferpreview.lua) skips files visible in other windows of the same tab, unnamed buffers, terminals and plugin URIs. The floating preview closes after 500 ms.
-
-| Inside `mini.files` | Open the entry in |
-| --- | --- |
-| `<C-x>` / `<C-v>` | A horizontal or vertical split |
-| `<C-t>` | A new tab |
-| `<C-f>` | A centered floating window, closing the explorer |
-
-### Terminal
-
-The two [terminal toggles](.config/nvim/lua/term.lua) share a shell. Hiding its window keeps the terminal job running.
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `<Esc><Esc>` | Terminal | Exit terminal mode and return to Normal mode. |
-| `<leader>tv` | Normal | Toggle the shared terminal in a vertical split (full profile). |
-| `<leader>tf` | Normal | Toggle the shared terminal in a centered float (full profile). |
-
-### Search (Telescope, full profile)
-
-| Key | Normal mode |
-| --- | --- |
-| `<leader>sf` | Find files, including hidden files. Excludes `.git/` and respects `.gitignore` with ripgrep. |
-| `<leader>sg` | Live grep in the working directory. |
-| `<leader>sw` | Search for the current word under the cursor. |
-| `<leader>s/` | Live grep in open files. |
-| `<leader>sp` | Live grep in a directory. Leave the prompt blank or enter `%` for the current file’s directory. |
-| `<leader>/` | Fuzzily search within the current buffer. |
-| `<leader>sh` | Search help tags. |
-| `<leader>sk` | Search keymaps. |
-| `<leader>sd` | Search diagnostics. |
-| `<leader>ss` | List Telescope pickers. |
-| `<leader>sr` | Resume the last Telescope search. |
-| `<leader>s.` | List recent files. |
-| `<leader>sn` | Search Neovim config files. |
-| `<leader><leader>` | Find existing buffers. In the picker, `<C-d>` (insert mode) or `dd` (normal mode) deletes the selected buffer. |
-
-In file pickers, `<C-x>`, `<C-v>` and `<C-t>` open a horizontal split, vertical split or tab. `<C-f>` opens a [centered float](.config/nvim/lua/floatwin.lua) or uses the default action for entries without a file path.
-
-### Comments and surrounding pairs (full profile)
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `gcc` | Normal | Toggle comments on the current line. |
-| `gc` | Normal / Visual | Comment or uncomment a motion or selection. `gcip` targets the paragraph. |
-| `sa{motion}{char}` | Normal | Add a surrounding pair. `saiw"` quotes the word under the cursor. |
-| `sa{char}` | Visual | Surround the selection. |
-| `sd{char}` | Normal | Delete a surrounding pair. |
-| `sr{from}{to}` | Normal | Replace a surrounding pair. |
-
-### Language servers (full profile)
-
-[Mason](.config/nvim/lua/plugins.lua) installs servers for Clojure, Python, TypeScript, Lua, Go, Java, Astro, CSS and Tailwind CSS. The TypeScript server handles TypeScript and TSX. Astro uses the TypeScript SDK bundled with Mason’s TypeScript language server. Flow runs separately via `npx --no-install flow lsp` and needs a local installation.
-
-These mappings become available when a server attaches to a buffer.
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `grn` | Normal | Rename the symbol under the cursor. |
-| `gra` | Normal / Visual | Trigger a code action. |
-| `grr` | Normal | Go to references (via Telescope). |
-| `gri` | Normal | Go to implementation (via Telescope). |
-| `grd` | Normal | Go to definition (via Telescope). |
-| `grv` | Normal | Go to definition in a vertical split. |
-| `grx` | Normal | Go to definition in a horizontal split. |
-| `grp` | Normal | Peek the definition in a small float at the cursor. Leaving the float closes it. |
-| `grD` | Normal | Go to declaration. |
-| `grt` | Normal | Go to type definition (via Telescope). |
-| `gO` | Normal | Show document symbols (via Telescope). |
-| `gW` | Normal | Show workspace symbols (via Telescope). |
-
-### Diagnostics
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `[d` | Normal | Go to the previous diagnostic message. |
-| `]d` | Normal | Go to the next diagnostic message. |
-| `<leader>e` | Normal | Show diagnostics in a floating window. |
-| `<leader>q` | Normal | Open diagnostics in the location list. |
-
-### Autocompletion (full profile)
-
-`blink.cmp` uses the `super-tab` preset, LuaSnip and completion sources for LSP, paths, snippets and LazyDev. Documentation opens automatically after 500 ms.
-
-| Key | Mode | Action |
-| --- | --- | --- |
-| `<Tab>` | Insert | Accept a completion or advance to the next snippet placeholder. |
-| `<S-Tab>` | Insert | If a snippet is active, move to the previous placeholder. |
-| `<C-Space>` | Insert | Open completion or toggle documentation. |
-| `<C-e>` | Insert | Cancel completion. |
-| `<C-n>` / `<Down>` | Insert | Select the next item in the menu. |
-| `<C-p>` / `<Up>` | Insert | Select the previous item in the menu. |
-| `<C-b>` / `<C-f>` | Insert | Scroll documentation up or down. |
-| `<C-k>` | Insert | Toggle signature help window. |
-
-### AI suggestions (full profile)
-
-[Inline suggestions](.config/nvim/lua/autocomplete.lua) start **off**. When enabled, a 400 ms typing pause sends the current line and up to 60 lines above and 20 lines below it to the selected backend. The Claude prompt also includes the filename and language. Keep suggestions off in buffers containing sensitive data.
-
-| Backend | Configured model | Requirement |
-| --- | --- | --- |
-| `deepseek` (default) | `deepseek-v4-flash` | `~/.config/llm/secrets/deepseek` |
-| `mistral` | `codestral-2508` | `~/.config/llm/secrets/mistral-free` |
-| `qwen` | `qwen/qwen3-coder` via OpenRouter | `~/.config/llm/secrets/openrouter` |
-| `claude` | `haiku` | Authenticated `claude` CLI on `PATH` |
-
-HTTP backends use `curl`. At startup, a missing DeepSeek key file selects the Claude CLI if available. If neither is available, the completion commands and mappings are skipped. To start with another backend, change `backend` in `lua/autocomplete.lua`.
-
-* `<leader>ta` or `:ClaudeCompleteToggle` toggles suggestions. `:ClaudeCompleteBackend mistral` switches the active backend for this instance.
-* Press `<C-l>` in Insert mode to accept. Typing, moving the cursor or leaving Insert mode dismisses the suggestion.
-
-### AI selection transform (full profile)
-
-[Selection transforms](.config/nvim/lua/transform.lua) are independent of the completion toggle. The mapping requires `curl` and a readable `~/.config/llm/secrets/openrouter` at startup.
-
-Select text in Visual mode and press `<leader>ai`. Enter an instruction and press `Enter` to submit or `Esc` to cancel. The request sends the filename, language, instruction, **entire selected lines** and up to 48,000 bytes of surrounding text to OpenRouter. The configured model is `openai/gpt-5.6-luna`. A changed buffer invalidates the response. Press `u` to undo an applied edit.
-
-### Formatting (`conform.nvim`, full profile)
-
-`<leader>f` formats the buffer or Visual selection. Install `prettierd` or `prettier` and `shfmt` separately for the file types below. Save-time formatting has a one-second timeout and skips C, C++ and Java. Both paths fall back to the language server when no configured formatter is available. Check `:ConformInfo` for the active formatter.
-
-| File type | Formatter |
-| --- | --- |
-| Lua | `stylua` via Mason |
-| Java (manual) | `palantir-java-format` via Mason |
-| JavaScript, JSX, TypeScript, TSX, JSON, Astro | First available of `prettierd` and `prettier` |
-| Shell (`sh`) | `shfmt` |
-
-### Git (full profile)
-
-`gitsigns.nvim` shows blame at the end of the current line after one second.
-
-| Command or key | Mode | Action |
-| --- | --- | --- |
-| `<leader>gb` | Normal | Show a detailed git blame popup for the current line. |
-| `<leader>gd` | Normal | Preview the current git hunk in a floating window. |
-| `:Gitsigns toggle_current_line_blame` | Command | Toggle the git blame annotation for the current line. |
-| `:Gitsigns nav_hunk next` / `:Gitsigns nav_hunk prev` | Command | Jump between hunks. |
-
-### Java
-
-In a Java buffer, [`<leader>r`](.config/nvim/after/ftplugin/java.lua) saves the file and runs it in a terminal split. Neovim runs the nearest `run` file at or above the file’s directory with the source path as its argument. The script must be executable. If none exists, it runs `java File.java`.
-
-### Other plugins (full profile)
-
-* `guess-indent.nvim` detects indentation. `mini.indentscope` draws scope guides and `mini.trailspace` highlights trailing spaces. Use `:lua MiniTrailspace.trim()` to remove them.
-* `mini.clue` shows prefix hints and `mini.statusline` shows the cursor position. `mini.git` provides `:Git`.
-* `fidget.nvim` shows LSP progress. `hardtime.nvim` prompts for more efficient motions. `smear-cursor.nvim` animates the cursor and `nvim-colorizer.lua` previews colors.
-
-## My tmux cheatsheet
-
-The main [tmux config](.config/tmux/tmux.conf) uses **`Ctrl+a`** as its prefix. Press it twice to send a literal `Ctrl+a`. `Ctrl+b` is unbound.
-
-Interactive Bash runs `exec tmux` when `TERM` is `alacritty` or `xterm-256color`, unless `TMUX` is set, `TERM_PROGRAM` is `vscode` or `NOTMUX=true`. Run `NOTMUX=true alacritty` to open a plain shell. Alternatively, `touch /tmp/.notmux` sets the flag for the next interactive Bash process that reads this config and consumes the file.
-
-### Keybindings
-
-Press the prefix, release it, then press the key. The split and floating pane bindings inherit the current pane’s working directory.
-
-| After `Ctrl+a` | Action |
-| --- | --- |
-| `\|` | Split side by side. |
-| `-` | Split above and below. |
-| `H` / `J` / `K` / `L` | Focus the pane to the left, below, above or right. |
-| `l` (lowercase L) | Return to the last window. |
-| `P` | Open a centered floating pane at 60% of the window width and height. Requires a tmux build with `new-pane`, such as 3.8. |
-| `[` | Enter vi copy mode. Press `Space` to select, `y` to copy and keep the selection, `Enter` to copy and exit or `q` to quit. |
-
-### Status and theme
-
-Mouse selection, resizing and scrolling are enabled. The status bar is at the top with the session name, windows, pane title, battery and clock. [`battery`](.config/tmux/battery) prints a Nerd Font icon for the charge level, followed by a lightning bolt when plugged in and red at 10% or below when discharging. It prints nothing without a battery. One line is active by default. To show the configured pane sizes and active pane on a second line, add `set -g status 2` to `~/.tmux.local.conf`.
-
-* The terminal title shows the pane title, window name and session name. Escape time is 5 ms. Extended keys use CSI u encoding and terminal escape passthrough is enabled.
-* [`tmux.dark.conf`](.config/tmux/tmux.dark.conf) and [`tmux.light.conf`](.config/tmux/tmux.light.conf) set the window colors. Startup reads the [desktop mode](#desktop-lightdark-switching) or falls back to the clock. `theme-switch` reloads colors in the default server.
-* The `tmuxt2` Bash alias uses an independent server on the `syed-f2` socket with [`tmux.2.conf`](.config/tmux/tmux.2.conf) and prefix `Ctrl+Space`. It has its own status style.
-* [`tmux.default.conf`](.config/tmux/tmux.default.conf) is a standalone reference.
-
-### Machine-local overrides
-
-The main config loads `~/.tmux.local.conf` last if present. Put machine-specific overrides there. If you have TPM installed at `~/.tmux/plugins/tpm`, keep its `run` command last.
-
-```tmux
-set -g @plugin 'tmux-plugins/tpm'
-set -g @plugin 'tmux-plugins/tmux-sensible'
-set -g @plugin 'nordtheme/tmux'
-run '~/.tmux/plugins/tpm/tpm'
+```bash
+systemctl --user is-active "${XDG_CURRENT_DESKTOP,,}-session.target" wm-session.target \
+  picom.service snixembed.service "i3-lock@$XDG_SESSION_ID.service"
+systemctl --user --failed
+systemd-inhibit --list
+journalctl --user -b -u theme-switch -u picom -u snixembed
 ```
 
-Reload the main config in a running server with `tmux source-file ~/.config/tmux/tmux.conf`.
+For i3, also check the config and the services for window switching and network authentication.
+
+```sh
+i3 -C -c ~/.config/i3/config
+systemctl --user is-active i3-focus-last.service i3-nm-applet.service
+```
+
+If the lock unit fails, [the session script](.local/bin/wm-session-start) tries to start `xss-lock` directly. After editing unit files, run `systemctl --user daemon-reload` and restart the affected services.
+
+## System files
+
+Stow skips [`etc/`](etc/). These settings affect the whole machine. Review each file and run only the install commands you want.
+
+| File under `etc/` | Effect |
+| --- | --- |
+| [`systemd/logind.conf.d/power-key.conf`](etc/systemd/logind.conf.d/power-key.conf) | A power-button press suspends the machine when logind handles it. |
+| [`X11/xorg.conf.d/50-touchpad.conf`](etc/X11/xorg.conf.d/50-touchpad.conf) | Enables tap-to-click, tap-and-drag, natural scrolling and disable-while-typing on libinput touchpads in X11. |
+| [`UPower/UPower.conf.d/60-battery-low.conf`](etc/UPower/UPower.conf.d/60-battery-low.conf) | Sets the low-battery threshold to 10%. Critical and action thresholds are unchanged. |
+
+```sh
+cd ~/dotfiles
+sudo install -Dm644 etc/systemd/logind.conf.d/power-key.conf /etc/systemd/logind.conf.d/power-key.conf
+sudo install -Dm644 etc/X11/xorg.conf.d/50-touchpad.conf /etc/X11/xorg.conf.d/50-touchpad.conf
+sudo install -Dm644 etc/UPower/UPower.conf.d/60-battery-low.conf /etc/UPower/UPower.conf.d/60-battery-low.conf
+```
+
+- **Battery** — Run `sudo systemctl restart upower` after installing the threshold override.
+- **Touchpad** — Start a new X session.
+- **Power key** — Reboot to apply the change.
+
+[Back to contents](#contents)
