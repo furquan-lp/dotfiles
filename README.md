@@ -493,7 +493,8 @@ Skip ahead to [session services](#session-services) if you only need the base de
 Install the apps for the screenshot and calculator keys. Review the desktop IDs in [`default-apps`](.local/bin/default-apps) before applying them. The script updates the listed associations in `~/.config/mimeapps.list`.
 
 ```sh
-sudo apt install mirage atril neovim nemo engrampa vlc mate-calc flameshot \
+sudo apt install qimgv kimageformat6-plugins qt6-image-formats-plugins \
+  atril neovim nemo engrampa vlc mate-calc flameshot \
   xdg-user-dirs xdg-utils
 default-apps apply
 xdg-mime query default image/png

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Desktop entry IDs for files. Keyboard shortcuts use commands below.
-image=mirage.desktop
+image=qimgv.desktop
 document=atril.desktop
 editor=nvim.desktop
 files=nemo.desktop
